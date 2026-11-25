@@ -31,3 +31,4 @@ config.h
 config.log
 config.status
 modgroup
+tests/behavioral-reports/

@@ -1,0 +1,4 @@
+; Synthetic root hints file for offline behavioral regression testing.
+.                        3600000      NS    A.ROOT-SERVERS.TEST.
+A.ROOT-SERVERS.TEST.     3600000      A     198.51.100.1
+A.ROOT-SERVERS.TEST.     3600000      AAAA  2001:db8:ffff::1

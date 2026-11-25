@@ -49,6 +49,6 @@ sauron_api/sauron_a_p_i.yml
 server.cnf
 
 graphify-out
-
+tests/behavioral-reports/
 
 # eof

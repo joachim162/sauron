@@ -1,0 +1,279 @@
+name: Behavioral regression testing
+
+on:
+  push:
+    paths:
+      - 'Sauron/**'
+      - 'sauron'
+      - 'sauron_api/**'
+      - 'tests/behavioral/**'
+      - '.github/workflows/behavioral-regression.yml'
+  pull_request:
+    paths:
+      - 'Sauron/**'
+      - 'sauron'
+      - 'sauron_api/**'
+      - 'tests/behavioral/**'
+      - '.github/workflows/behavioral-regression.yml'
+  workflow_dispatch:
+    inputs:
+      reference_revision:
+        description: 'Git revision (SHA, branch, or tag) for optional cross-revision comparison'
+        required: false
+        type: string
+      strict_known:
+        description: 'Fail on pre-existing, unapproved Legacy-vs-REST inconsistencies'
+        required: false
+        default: 'false'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: behavioral-regression-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  behavioral:
+    name: Legacy vs REST API + golden masters
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      BEHAVIORAL_MODE: all
+      BEHAVIORAL_STRICT_KNOWN: ${{ (inputs.strict_known == 'true') && '1' || '0' }}
+      BEHAVIORAL_GIT_REV: ${{ github.sha }}
+      BEHAVIORAL_REPORT_HOST_DIR: /tmp/sauron-behavioral-reports
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check reported data directory
+        run: |
+          set -euo pipefail
+          mkdir -p "$BEHAVIORAL_REPORT_HOST_DIR"
+          test -w "$BEHAVIORAL_REPORT_HOST_DIR"
+
+      - name: Build the test image through Docker Compose
+        run: |
+          set -euo pipefail
+          docker compose \
+            --project-directory tests/behavioral/docker \
+            -f tests/behavioral/docker/compose.yml build
+
+      - name: Start PostgreSQL, legacy CGI, and REST API
+        run: |
+          set -euo pipefail
+          docker compose \
+            --project-directory tests/behavioral/docker \
+            -f tests/behavioral/docker/compose.yml \
+            up -d --wait postgres legacy-cgi rest-api
+
+      - name: Execute the Perl behavioral suite
+        run: |
+          set -euo pipefail
+          docker compose \
+            --project-directory tests/behavioral/docker \
+            -f tests/behavioral/docker/compose.yml \
+            run --rm runner prove -lv /srv/sauron/tests/behavioral/t/behavioral.t
+
+      - name: Collect service logs on completion or failure
+        if: always()
+        run: |
+          set -uo pipefail
+          docker compose --project-directory tests/behavioral/docker \
+            -f tests/behavioral/docker/compose.yml logs --no-color legacy-cgi \
+            > "$BEHAVIORAL_REPORT_HOST_DIR/legacy-cgi.log" 2>&1 || true
+          docker compose --project-directory tests/behavioral/docker \
+            -f tests/behavioral/docker/compose.yml logs --no-color rest-api \
+            > "$BEHAVIORAL_REPORT_HOST_DIR/rest-api.log" 2>&1 || true
+          docker compose --project-directory tests/behavioral/docker \
+            -f tests/behavioral/docker/compose.yml logs --no-color postgres \
+            > "$BEHAVIORAL_REPORT_HOST_DIR/postgres.log" 2>&1 || true
+
+      - name: Upload TAP, JSON, JUnit, human-readable reports, and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: behavioral-regression-${{ github.run_id }}-${{ github.run_attempt }}
+          path: /tmp/sauron-behavioral-reports/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Clean up the isolated environment
+        if: always()
+        run: |
+          docker compose --project-directory tests/behavioral/docker \
+            -f tests/behavioral/docker/compose.yml \
+            down -v --remove-orphans
+
+  cross-revision:
+    name: Reference vs candidate Git revisions (PR or manual)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Golden masters are the default regression check; avoid two builds on every push.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve exact reference and candidate revisions
+        id: revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n '${{ inputs.reference_revision }}' ]; then
+            REF_SPEC='${{ inputs.reference_revision }}'
+          elif [ '${{ github.event_name }}' = 'pull_request' ]; then
+            REF_SPEC='${{ github.event.pull_request.base.sha }}'
+          else
+            echo 'Manual cross-revision execution requires reference_revision input.' >&2
+            exit 1
+          fi
+          REF_SHA="$(git rev-parse "$REF_SPEC")"
+          CANDIDATE_SHA="$(git rev-parse HEAD)"
+          export BEHAVIORAL_REPORT_HOST_DIR=/tmp/sauron-behavioral-reports/cross-revision
+          mkdir -p "$BEHAVIORAL_REPORT_HOST_DIR"
+          {
+            echo "ref_sha=$REF_SHA"
+            echo "candidate_sha=$CANDIDATE_SHA"
+            echo "report_dir=$BEHAVIORAL_REPORT_HOST_DIR"
+          } >> "$GITHUB_OUTPUT"
+          echo "Reference: $REF_SHA"
+          echo "Candidate: $CANDIDATE_SHA"
+
+      - name: Materialize the reference revision and identical test harness
+        env:
+          REF_SHA: ${{ steps.revisions.outputs.ref_sha }}
+          REPORT_DIR: ${{ steps.revisions.outputs.report_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          REF_TREE=/tmp/sauron-behavioral-reference
+          rm -rf "$REF_TREE"
+          mkdir -p "$REF_TREE"
+          git archive "$REF_SHA" | tar -C "$REF_TREE" -xf -
+          # Application behavior comes from the reference revision, but both
+          # revisions execute identical scenarios, collectors, and comparator.
+          mkdir -p "$REF_TREE/tests/behavioral"
+          cp -a tests/behavioral/. "$REF_TREE/tests/behavioral/"
+
+      - name: Build reference and candidate images independently
+        env:
+          REF_SHA: ${{ steps.revisions.outputs.ref_sha }}
+          CANDIDATE_SHA: ${{ steps.revisions.outputs.candidate_sha }}
+          REPORT_DIR: ${{ steps.revisions.outputs.report_dir }}
+        run: |
+          set -euo pipefail
+          BEHAVIORAL_IMAGE="sauron-behavioral:ref-$REF_SHA" \
+          BEHAVIORAL_REPORT_HOST_DIR="$REPORT_DIR" \
+            docker compose --project-directory /tmp/sauron-behavioral-reference/tests/behavioral/docker \
+            -f /tmp/sauron-behavioral-reference/tests/behavioral/docker/compose.yml build
+          BEHAVIORAL_IMAGE="sauron-behavioral:cand-$CANDIDATE_SHA" \
+          BEHAVIORAL_REPORT_HOST_DIR="$REPORT_DIR" \
+            docker compose --project-directory tests/behavioral/docker \
+            -f tests/behavioral/docker/compose.yml build
+
+      - name: Capture reference behavioral bundle
+        env:
+          REF_SHA: ${{ steps.revisions.outputs.ref_sha }}
+          REPORT_DIR: ${{ steps.revisions.outputs.report_dir }}
+          COMPOSE_PROJECT_NAME: sauron-behavioral-reference-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          BEHAVIORAL_IMAGE="sauron-behavioral:ref-$REF_SHA" \
+          BEHAVIORAL_REPORT_HOST_DIR="$REPORT_DIR" \
+            docker compose --project-directory /tmp/sauron-behavioral-reference/tests/behavioral/docker \
+            -f /tmp/sauron-behavioral-reference/tests/behavioral/docker/compose.yml \
+            up -d --wait postgres legacy-cgi rest-api
+          BEHAVIORAL_IMAGE="sauron-behavioral:ref-$REF_SHA" \
+          BEHAVIORAL_REPORT_HOST_DIR="$REPORT_DIR" \
+          BEHAVIORAL_GIT_REV="$REF_SHA" \
+            docker compose --project-directory /tmp/sauron-behavioral-reference/tests/behavioral/docker \
+            -f /tmp/sauron-behavioral-reference/tests/behavioral/docker/compose.yml \
+            run --rm runner perl /srv/sauron/tests/behavioral/bin/capture-bundle.pl \
+              --output /reports/reference-bundle.json --rev "$REF_SHA"
+
+      - name: Capture candidate behavioral bundle
+        env:
+          CANDIDATE_SHA: ${{ steps.revisions.outputs.candidate_sha }}
+          REPORT_DIR: ${{ steps.revisions.outputs.report_dir }}
+          COMPOSE_PROJECT_NAME: sauron-behavioral-candidate-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          BEHAVIORAL_IMAGE="sauron-behavioral:cand-$CANDIDATE_SHA" \
+          BEHAVIORAL_REPORT_HOST_DIR="$REPORT_DIR" \
+            docker compose --project-directory tests/behavioral/docker \
+            -f tests/behavioral/docker/compose.yml \
+            up -d --wait postgres legacy-cgi rest-api
+          BEHAVIORAL_IMAGE="sauron-behavioral:cand-$CANDIDATE_SHA" \
+          BEHAVIORAL_REPORT_HOST_DIR="$REPORT_DIR" \
+          BEHAVIORAL_GIT_REV="$CANDIDATE_SHA" \
+            docker compose --project-directory tests/behavioral/docker \
+            -f tests/behavioral/docker/compose.yml \
+            run --rm runner perl /srv/sauron/tests/behavioral/bin/capture-bundle.pl \
+              --output /reports/candidate-bundle.json --rev "$CANDIDATE_SHA"
+
+      - name: Compare revisions and publish results
+        env:
+          CANDIDATE_SHA: ${{ steps.revisions.outputs.candidate_sha }}
+          REPORT_DIR: ${{ steps.revisions.outputs.report_dir }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$REPORT_DIR:/reports" \
+            --entrypoint perl \
+            "sauron-behavioral:cand-$CANDIDATE_SHA" \
+            /srv/sauron/tests/behavioral/bin/compare-bundles.pl \
+              --reference /reports/reference-bundle.json \
+              --candidate /reports/candidate-bundle.json \
+              --report-dir /reports
+
+      - name: Collect reference and candidate service logs
+        if: always()
+        env:
+          REPORT_DIR: ${{ steps.revisions.outputs.report_dir }}
+        run: |
+          set -uo pipefail
+          COMPOSE_PROJECT_NAME=sauron-behavioral-reference-${{ github.run_id }}
+          export COMPOSE_PROJECT_NAME
+          docker compose --project-directory /tmp/sauron-behavioral-reference/tests/behavioral/docker \
+            -f /tmp/sauron-behavioral-reference/tests/behavioral/docker/compose.yml \
+            logs --no-color > "$REPORT_DIR/reference-services.log" 2>&1 || true
+          COMPOSE_PROJECT_NAME=sauron-behavioral-candidate-${{ github.run_id }}
+          export COMPOSE_PROJECT_NAME
+          docker compose --project-directory tests/behavioral/docker \
+            -f tests/behavioral/docker/compose.yml logs --no-color \
+            > "$REPORT_DIR/candidate-services.log" 2>&1 || true
+
+      - name: Upload cross-revision report and behavioral bundles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: behavioral-cross-revision-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.revisions.outputs.report_dir }}/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Clean up both independent test environments
+        if: always()
+        env:
+          CANDIDATE_SHA: ${{ steps.revisions.outputs.candidate_sha }}
+          REF_SHA: ${{ steps.revisions.outputs.ref_sha }}
+        run: |
+          set -uo pipefail
+          COMPOSE_PROJECT_NAME=sauron-behavioral-reference-${{ github.run_id }}
+          export COMPOSE_PROJECT_NAME
+          docker compose --project-directory /tmp/sauron-behavioral-reference/tests/behavioral/docker \
+            -f /tmp/sauron-behavioral-reference/tests/behavioral/docker/compose.yml \
+            down -v --remove-orphans || true
+          COMPOSE_PROJECT_NAME=sauron-behavioral-candidate-${{ github.run_id }}
+          export COMPOSE_PROJECT_NAME
+          docker compose --project-directory tests/behavioral/docker \
+            -f tests/behavioral/docker/compose.yml \
+            down -v --remove-orphans || true
+          docker rmi -f "sauron-behavioral:ref-$REF_SHA" \
+            "sauron-behavioral:cand-$CANDIDATE_SHA" >/dev/null 2>&1 || true

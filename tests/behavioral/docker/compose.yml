@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:15-bookworm
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${SAURON_DB_USER:-sauron_test}
+      POSTGRES_PASSWORD: ${SAURON_DB_PASSWORD:-sauron_test_pass}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SAURON_DB_USER:-sauron_test} -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  legacy-cgi:
+    image: ${BEHAVIORAL_IMAGE:-sauron-behavioral:test}
+    command: ["legacy-cgi"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SAURON_DB_HOST: postgres
+      SAURON_DB_PORT: "5432"
+      SAURON_DB_NAME: ${SAURON_LEGACY_DB:-sauron_legacy}
+      SAURON_DB_USER: ${SAURON_DB_USER:-sauron_test}
+      SAURON_DB_PASSWORD: ${SAURON_DB_PASSWORD:-sauron_test_pass}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -o /dev/null http://127.0.0.1/cgi-bin/sauron.cgi"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  rest-api:
+    image: ${BEHAVIORAL_IMAGE:-sauron-behavioral:test}
+    command: ["rest-api"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SAURON_DB_HOST: postgres
+      SAURON_DB_PORT: "5432"
+      SAURON_DB_NAME: ${SAURON_API_DB:-sauron_api}
+      SAURON_DB_USER: ${SAURON_DB_USER:-sauron_test}
+      SAURON_DB_PASSWORD: ${SAURON_DB_PASSWORD:-sauron_test_pass}
+      MOJO_MODE: production
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -o /dev/null http://127.0.0.1:3000/api/v1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  runner:
+    build:
+      context: ../../..
+      dockerfile: tests/behavioral/docker/Dockerfile
+    image: ${BEHAVIORAL_IMAGE:-sauron-behavioral:test}
+    command: ["runner"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      legacy-cgi:
+        condition: service_healthy
+      rest-api:
+        condition: service_healthy
+    environment:
+      SAURON_DB_HOST: postgres
+      SAURON_DB_PORT: "5432"
+      SAURON_DB_USER: ${SAURON_DB_USER:-sauron_test}
+      SAURON_DB_PASSWORD: ${SAURON_DB_PASSWORD:-sauron_test_pass}
+      SAURON_LEGACY_DB: ${SAURON_LEGACY_DB:-sauron_legacy}
+      SAURON_API_DB: ${SAURON_API_DB:-sauron_api}
+      SAURON_LEGACY_URL: http://legacy-cgi/cgi-bin/sauron.cgi
+      SAURON_API_URL: http://rest-api:3000/api/v1
+      BEHAVIORAL_MODE: ${BEHAVIORAL_MODE:-all}
+      BEHAVIORAL_SCENARIOS: ${BEHAVIORAL_SCENARIOS:-}
+      BEHAVIORAL_REPORT_DIR: /reports
+      BEHAVIORAL_UPDATE_GOLDEN: ${BEHAVIORAL_UPDATE_GOLDEN:-0}
+      BEHAVIORAL_STRICT_KNOWN: ${BEHAVIORAL_STRICT_KNOWN:-0}
+      BEHAVIORAL_GIT_REV: ${BEHAVIORAL_GIT_REV:-working-tree}
+      BEHAVIORAL_CAPTURE_FILE: ${BEHAVIORAL_CAPTURE_FILE:-}
+      BEHAVIORAL_TARGET_PATH: ${BEHAVIORAL_TARGET_PATH:-}
+    volumes:
+      - ${BEHAVIORAL_REPORT_HOST_DIR:-../../behavioral-reports}:/reports
+      - ../expected:/srv/sauron/tests/behavioral/expected
