@@ -33,7 +33,10 @@ jobs:
         with:
           persist-credentials: false
       - run: tests/behavioral/bin/run-tests.sh
-      - if: always()
+      - id: reports
+        if: always()
+        run: test ! -d "$BEHAVIORAL_REPORT_DIR" || echo 'ready=true' >> "$GITHUB_OUTPUT"
+      - if: always() && steps.reports.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: behavioral-suite-${{ github.run_id }}-${{ github.run_attempt }}
@@ -55,7 +58,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: tests/behavioral/bin/compare-revisions.sh "$REFERENCE" HEAD
-      - if: always()
+      - id: reports
+        if: always()
+        run: test ! -d "$BEHAVIORAL_REPORT_DIR" || echo 'ready=true' >> "$GITHUB_OUTPUT"
+      - if: always() && steps.reports.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: behavioral-cross-${{ github.run_id }}-${{ github.run_attempt }}

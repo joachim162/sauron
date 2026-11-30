@@ -89,6 +89,12 @@ ok(!match_approved_deviation('vlan_delete_cleanup_deviation', {
 }), 'deletion on a different VLAN is not approved');
 eval { write_reports("$tmp/input/not-a-directory", {}) };
 ok($@, 'report delivery failure is fatal');
+{
+  mkdir "$tmp/full" or die $!;
+  symlink '/dev/full', "$tmp/full/report.json" or die $!;
+  eval { write_reports("$tmp/full", { payload => 'z' x 65536 }) };
+  like($@, qr/report\.json/, 'report write error names its target');
+}
 my ($noisy, $output) = SauronBehavioral::BindCollector::_exec_capture($^X, '-e', 'print STDERR "z" x 200000; print STDOUT "ok";');
 is($noisy, 0, 'no deadlock on noisy stderr');
 is(length($output), 200002, 'both streams retained');

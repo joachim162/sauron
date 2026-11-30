@@ -9,6 +9,7 @@ our @EXPORT_OK = qw(
 );
 
 use File::Path qw(make_path);
+use IO::Handle;
 use JSON::PP ();
 
 my $JSON = JSON::PP->new->utf8(1)->canonical(1)->pretty(1);
@@ -100,7 +101,11 @@ sub write_reports {
   # 1. Machine-readable JSON report
   {
     open(my $jf, '>:raw', "$report_dir/report.json");
-    print $jf $JSON->encode($run_summary);
+    unless (print {$jf} $JSON->encode($run_summary)) {
+      my $error = $!;
+      eval { close($jf) };
+      die "Cannot write $report_dir/report.json: $error\n";
+    }
     close($jf);
   }
 
@@ -125,6 +130,7 @@ sub write_reports {
       print $tf ("-" x 72) . "\n";
       print $tf format_result_text($r, $run_summary);
     }
+    die "Cannot write $report_dir/report.txt: $!\n" if $tf->error;
     close($tf);
   }
 
@@ -155,6 +161,7 @@ sub write_reports {
       print $xf qq{  </testcase>\n};
     }
     print $xf "</testsuite>\n";
+    die "Cannot write $report_dir/junit.xml: $!\n" if $xf->error;
     close($xf);
   }
 
