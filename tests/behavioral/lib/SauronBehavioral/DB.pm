@@ -11,24 +11,18 @@ our @EXPORT_OK = qw(
 );
 
 use DBI;
+use SauronBehavioral::Observation qw(required_columns);
+my @static = qw(settings root_servers ether_info hinfo_templates leases news);
 
 # Tables explicitly excluded from behavioral DB snapshots with justification:
 # - utmp, lastlog: legacy CGI session & login audit plumbing (CGI-only)
 # - bff_sessions, personal_access_tokens: REST API auth plumbing (API-only)
-# - settings, root_servers, ether_info, hinfo_hw, hinfo_sw, leases, news:
-#   static environment/reference tables not mutated by domain scenarios
 my %EXCLUDED_TABLES = (
   utmp                   => 'Legacy CGI session table (API uses bff_sessions)',
   lastlog                => 'Legacy CGI login log (not written by REST API)',
   bff_sessions           => 'REST API cookie session table (CGI uses utmp)',
   personal_access_tokens => 'REST API PAT table (auth plumbing only)',
-  settings               => 'Static schema metadata (dbversion)',
-  root_servers           => 'Static synthetic root hints reference data',
-  ether_info             => 'Static OUI vendor table',
-  hinfo_hw               => 'Static HINFO hardware lookup table',
-  hinfo_sw               => 'Static HINFO software lookup table',
-  leases                 => 'External DHCP lease import table',
-  news                   => 'Static MOTD table',
+
 );
 
 # Parent/virtual inheritance tables in Sauron schema that should never be
@@ -58,6 +52,8 @@ sub connect_db {
 sub reset_database {
   my ($cfg, $dbname, $extra_sql) = @_;
 
+  die "Refusing destructive reset outside dedicated Compose databases\n" unless $cfg->{db_host} eq 'postgres'
+    && ($dbname eq 'sauron_legacy' || $dbname eq 'sauron_api') && $cfg->{legacy_db} ne $cfg->{api_db};
   my $dbh = connect_db($cfg, $dbname);
 
   my $tables = $dbh->selectcol_arrayref(q{
@@ -80,7 +76,10 @@ sub reset_database {
     _run_psql_string($cfg, $dbname, $extra_sql);
   }
 
-  return 1;
+  $dbh = connect_db($cfg, $dbname);
+  my $snap = snapshot_db($dbh);
+  $dbh->disconnect;
+  return { map { $_ => $snap->{$_} } @static };
 }
 
 sub snapshot_db {
@@ -93,6 +92,9 @@ sub snapshot_db {
     ORDER BY tablename
   });
 
+  my $required = required_columns();
+  my %present = map { $_ => 1 } @$tables;
+  for (keys %$required) { die "Unsupported schema: missing table $_\n" unless $present{$_} }
   my %snapshot;
   for my $table (@$tables) {
     next if $EXCLUDED_TABLES{$table} || $VIRTUAL_PARENT_TABLES{$table};
@@ -103,9 +105,10 @@ sub snapshot_db {
       WHERE table_schema = 'public' AND table_name = ?
       ORDER BY ordinal_position
     }, undef, $table);
-    next unless $cols && @$cols;
+    die "Missing columns for $table\n" unless $cols && @$cols;
 
     my %col_set = map { $_ => 1 } @$cols;
+    for (@{$required->{$table} // []}) { die "Unsupported schema: missing column $table.$_\n" unless $col_set{$_} }
     my @order_cols;
     if ($col_set{id}) {
       @order_cols = ('id');
@@ -136,7 +139,7 @@ sub snapshot_db {
     }
     $sth->finish;
 
-    $snapshot{$table} = \@rows if @rows;
+    $snapshot{$table} = \@rows;
   }
 
   return \%snapshot;

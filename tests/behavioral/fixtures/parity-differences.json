@@ -1,0 +1,453 @@
+{
+  "acl_delete_detach_deviation": [
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "kind": "row_removed",
+        "reference": {
+          "acl": 5,
+          "comment": "ref child_acl",
+          "id": 2,
+          "ip": null,
+          "mode": 1,
+          "op": 0,
+          "port": null,
+          "ref": 6,
+          "tkey": -1,
+          "tls": null,
+          "type": 0
+        },
+        "row_id": 2,
+        "table": "cidr_entries"
+      },
+      "rule": "adr-0011-acl-delete-detach-nested-row"
+    }
+  ],
+  "host_create_auto_ip": [
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "kind": "row_removed",
+        "reference": {
+          "action": "ADD: Host                ",
+          "date": "<TIMESTAMP>",
+          "id": 1,
+          "info": "domain: auto01",
+          "ref": 11,
+          "sid": "<SID>",
+          "type": 1,
+          "uid": 1
+        },
+        "row_id": 1,
+        "table": "history"
+      },
+      "rule": "known-host-history-missing-in-api"
+    },
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "field": "expiration",
+        "kind": "field_changed",
+        "reference": 0,
+        "row_id": 11,
+        "table": "hosts"
+      },
+      "rule": "known-expiration-zero-vs-null"
+    }
+  ],
+  "host_create_basic": [
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "kind": "row_removed",
+        "reference": {
+          "action": "ADD: Host                ",
+          "date": "<TIMESTAMP>",
+          "id": 1,
+          "info": "domain: web01",
+          "ref": 11,
+          "sid": "<SID>",
+          "type": 1,
+          "uid": 1
+        },
+        "row_id": 1,
+        "table": "history"
+      },
+      "rule": "known-host-history-missing-in-api"
+    },
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "field": "expiration",
+        "kind": "field_changed",
+        "reference": 0,
+        "row_id": 11,
+        "table": "hosts"
+      },
+      "rule": "known-expiration-zero-vs-null"
+    }
+  ],
+  "host_create_cname_alias": [
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "kind": "row_removed",
+        "reference": {
+          "action": "ADD: Alias               ",
+          "date": "<TIMESTAMP>",
+          "id": 1,
+          "info": "domain: www",
+          "ref": 11,
+          "sid": "<SID>",
+          "type": 1,
+          "uid": 1
+        },
+        "row_id": 1,
+        "table": "history"
+      },
+      "rule": "known-host-history-missing-in-api"
+    },
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "field": "expiration",
+        "kind": "field_changed",
+        "reference": 0,
+        "row_id": 11,
+        "table": "hosts"
+      },
+      "rule": "known-expiration-zero-vs-null"
+    }
+  ],
+  "host_create_txt_record": [
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "kind": "row_removed",
+        "reference": {
+          "action": "ADD: TXT                 ",
+          "date": "<TIMESTAMP>",
+          "id": 1,
+          "info": "domain: _dmarc",
+          "ref": 11,
+          "sid": "<SID>",
+          "type": 1,
+          "uid": 1
+        },
+        "row_id": 1,
+        "table": "history"
+      },
+      "rule": "known-host-history-missing-in-api"
+    }
+  ],
+  "host_delete": [
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "kind": "row_removed",
+        "reference": {
+          "action": "DELETE: Host             ",
+          "date": "<TIMESTAMP>",
+          "id": 1,
+          "info": "domain: app01, ip:10.10.1.10, ether: AABBCCDDEE10",
+          "ref": 3,
+          "sid": "<SID>",
+          "type": 1,
+          "uid": 1
+        },
+        "row_id": 1,
+        "table": "history"
+      },
+      "rule": "known-host-history-missing-in-api"
+    }
+  ],
+  "host_update_ttl_and_ip": [
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "kind": "row_removed",
+        "reference": {
+          "comment": "app01 primary ip    ",
+          "forward": "t",
+          "host": 3,
+          "id": 1,
+          "ip": "10.10.1.11",
+          "reverse": "t",
+          "type": 0
+        },
+        "row_id": 1,
+        "table": "a_entries"
+      },
+      "rule": "known-a-entries-replace-all-on-update"
+    },
+    {
+      "diff": {
+        "candidate": {
+          "comment": null,
+          "forward": "t",
+          "host": 3,
+          "id": 11,
+          "ip": "10.10.1.11",
+          "reverse": "t",
+          "type": 0
+        },
+        "component": "database",
+        "kind": "row_added",
+        "reference": null,
+        "row_id": 11,
+        "table": "a_entries"
+      },
+      "rule": "known-a-entries-replace-all-on-update"
+    },
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "kind": "row_removed",
+        "reference": {
+          "action": "EDIT: Host               ",
+          "date": "<TIMESTAMP>",
+          "id": 1,
+          "info": "domain: app01 ip: 10.10.1.10 --> 10.10.1.11 ",
+          "ref": 3,
+          "sid": "<SID>",
+          "type": 1,
+          "uid": 1
+        },
+        "row_id": 1,
+        "table": "history"
+      },
+      "rule": "known-host-history-missing-in-api"
+    },
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "field": "expiration",
+        "kind": "field_changed",
+        "reference": 0,
+        "row_id": 3,
+        "table": "hosts"
+      },
+      "rule": "known-expiration-zero-vs-null"
+    }
+  ],
+  "vlan_delete_cleanup_deviation": [
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "kind": "row_removed",
+        "reference": {
+          "comment": "v6 vlan opt",
+          "dhcp": "option dhcp6.domain-search \"detach.example.test\"",
+          "fmt": 0,
+          "id": 2,
+          "ref": 2,
+          "type": 16
+        },
+        "row_id": 2,
+        "table": "dhcp_entries"
+      },
+      "rule": "adr-0009-vlan-delete-ipv6-dhcp-cleanup"
+    },
+    {
+      "diff": {
+        "candidate": -1,
+        "component": "database",
+        "field": "fallback",
+        "kind": "field_changed",
+        "reference": 2,
+        "row_id": 1,
+        "table": "vmps"
+      },
+      "rule": "adr-0009-vlan-delete-vmps-fallback-detach"
+    }
+  ],
+  "zone_create_catalog_rfc9432": [
+    {
+      "diff": {
+        "candidate": -1,
+        "component": "database",
+        "field": "sid",
+        "kind": "field_changed",
+        "reference": "<SID>",
+        "row_id": 1,
+        "table": "history"
+      },
+      "rule": "known-api-missing-set-muid-msid"
+    },
+    {
+      "diff": {
+        "candidate": -1,
+        "component": "database",
+        "field": "uid",
+        "kind": "field_changed",
+        "reference": 1,
+        "row_id": 1,
+        "table": "history"
+      },
+      "rule": "known-api-missing-set-muid-msid"
+    }
+  ],
+  "zone_create_master_and_reverse_workflow": [
+    {
+      "diff": {
+        "candidate": -1,
+        "component": "database",
+        "field": "sid",
+        "kind": "field_changed",
+        "reference": "<SID>",
+        "row_id": 1,
+        "table": "history"
+      },
+      "rule": "known-api-missing-set-muid-msid"
+    },
+    {
+      "diff": {
+        "candidate": -1,
+        "component": "database",
+        "field": "uid",
+        "kind": "field_changed",
+        "reference": 1,
+        "row_id": 1,
+        "table": "history"
+      },
+      "rule": "known-api-missing-set-muid-msid"
+    },
+    {
+      "diff": {
+        "candidate": "name: ID=11 | Changes: comment ('Department zone' -> 'Department zone with custom TTL'), ttl ('' -> '1800')",
+        "component": "database",
+        "field": "info",
+        "kind": "field_changed",
+        "reference": "name: dept.example.test | Changes: comment ('Department zone' -> 'Department zone with custom TTL'), expiration ('' -> '0'), ttl ('' -> '1800')",
+        "row_id": 2,
+        "table": "history"
+      },
+      "rule": "known-zone-update-history-info-name"
+    },
+    {
+      "diff": {
+        "candidate": -1,
+        "component": "database",
+        "field": "sid",
+        "kind": "field_changed",
+        "reference": "<SID>",
+        "row_id": 2,
+        "table": "history"
+      },
+      "rule": "known-api-missing-set-muid-msid"
+    },
+    {
+      "diff": {
+        "candidate": -1,
+        "component": "database",
+        "field": "uid",
+        "kind": "field_changed",
+        "reference": 1,
+        "row_id": 2,
+        "table": "history"
+      },
+      "rule": "known-api-missing-set-muid-msid"
+    },
+    {
+      "diff": {
+        "candidate": -1,
+        "component": "database",
+        "field": "sid",
+        "kind": "field_changed",
+        "reference": "<SID>",
+        "row_id": 3,
+        "table": "history"
+      },
+      "rule": "known-api-missing-set-muid-msid"
+    },
+    {
+      "diff": {
+        "candidate": -1,
+        "component": "database",
+        "field": "uid",
+        "kind": "field_changed",
+        "reference": 1,
+        "row_id": 3,
+        "table": "history"
+      },
+      "rule": "known-api-missing-set-muid-msid"
+    },
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "kind": "row_removed",
+        "reference": {
+          "action": "ADD: Host                ",
+          "date": "<TIMESTAMP>",
+          "id": 4,
+          "info": "domain: db01",
+          "ref": 13,
+          "sid": "<SID>",
+          "type": 1,
+          "uid": 1
+        },
+        "row_id": 4,
+        "table": "history"
+      },
+      "rule": "known-host-history-missing-in-api"
+    },
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "kind": "row_removed",
+        "reference": {
+          "action": "EDIT: Host               ",
+          "date": "<TIMESTAMP>",
+          "id": 5,
+          "info": "domain: db01 ",
+          "ref": 13,
+          "sid": "<SID>",
+          "type": 1,
+          "uid": 1
+        },
+        "row_id": 5,
+        "table": "history"
+      },
+      "rule": "known-host-history-missing-in-api"
+    },
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "field": "expiration",
+        "kind": "field_changed",
+        "reference": 0,
+        "row_id": 13,
+        "table": "hosts"
+      },
+      "rule": "known-expiration-zero-vs-null"
+    },
+    {
+      "diff": {
+        "candidate": null,
+        "component": "database",
+        "field": "expiration",
+        "kind": "field_changed",
+        "reference": 0,
+        "row_id": 11,
+        "table": "zones"
+      },
+      "rule": "known-expiration-zero-vs-null"
+    }
+  ]
+}

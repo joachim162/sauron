@@ -36,5 +36,5 @@ for my $r (@{$summary->{results}}) {
   print format_result_text($r, $summary);
 }
 
-exit 1 if $summary->{counts}{fail} > 0 || $summary->{counts}{infra_error} > 0;
+exit 1 unless $summary->{counts}{total} && $summary->{counts}{pass} == $summary->{counts}{total};
 exit 0;

@@ -6,6 +6,7 @@ use Exporter 'import';
 our @EXPORT_OK = qw(compare_observations);
 
 use JSON::PP ();
+use SauronBehavioral::Observation qw(validate_observation);
 use SauronBehavioral::Deviations qw(
   match_approved_deviation
   match_known_inconsistency
@@ -54,8 +55,18 @@ sub compare_observations {
     };
   }
 
+  my $sc = $args{scenario} or die "scenario plan required\n";
+  my $path = $args{path};
+  my @invalid;
+  for my $side (['reference', $path // 'legacy', $ref], ['candidate', $path // 'rest_api', $cand]) {
+    eval { validate_observation($sc, $side->[1], $side->[2]); 1 } or push @invalid, "$side->[0]: $@";
+  }
+  if (@invalid) {
+    return { scenario_id => $scenario_id, mode => $mode, status => 'FAIL', reason => join('; ', @invalid),
+      response_status => 'NOT_COMPARED', database_status => 'NOT_COMPARED', bind_status => 'NOT_COMPARED' };
+  }
   my @raw_diffs;
-  push @raw_diffs, _compare_steps($ref->{steps} // [], $cand->{steps} // []);
+  push @raw_diffs, _compare_steps($ref->{steps}, $cand->{steps}, $path);
   push @raw_diffs, _compare_db($ref->{db} // {}, $cand->{db} // {});
   push @raw_diffs, _compare_bind($ref->{bind} // {}, $cand->{bind} // {});
 
@@ -158,7 +169,7 @@ sub _infra_error_reason {
 # ---------------------------------------------------------------------------
 
 sub _compare_steps {
-  my ($ref_steps, $cand_steps) = @_;
+  my ($ref_steps, $cand_steps, $historical) = @_;
   my @diffs;
 
   my $max = @$ref_steps > @$cand_steps ? @$ref_steps : @$cand_steps;
@@ -178,6 +189,11 @@ sub _compare_steps {
       next;
     }
 
+    for my $field ('op', ($historical ? qw(http_status response) : ())) {
+      next if $JSON->encode($rs->{$field}) eq $JSON->encode($cs->{$field});
+      push @diffs, { component => 'response', kind => 'step_field_changed', field => $field,
+        step => $step_num, op => $rs->{op}, reference => $rs->{$field}, candidate => $cs->{$field} };
+    }
     my $r_out = $rs->{outcome} // ($rs->{ok} ? 'ok' : 'rejected');
     my $c_out = $cs->{outcome} // ($cs->{ok} ? 'ok' : 'rejected');
     if ($r_out ne $c_out) {
@@ -205,6 +221,11 @@ sub _compare_db {
 
   my %all_tables = map { $_ => 1 } (keys %$ref_db, keys %$cand_db);
   for my $table (sort keys %all_tables) {
+    if (!exists $ref_db->{$table} || !exists $cand_db->{$table}) {
+      push @diffs, { component => 'database', kind => 'missing_table', table => $table,
+        reference => exists($ref_db->{$table}) ? 'present' : 'missing', candidate => exists($cand_db->{$table}) ? 'present' : 'missing' };
+      next;
+    }
     my $r_rows = $ref_db->{$table}  // [];
     my $c_rows = $cand_db->{$table} // [];
 
@@ -241,15 +262,15 @@ sub _compare_db {
         } else {
           my %cols = map { $_ => 1 } (keys %$rr, keys %$cr);
           for my $col (sort keys %cols) {
-            if (!_eq_val($rr->{$col}, $cr->{$col})) {
+            if (!exists $rr->{$col} || !exists $cr->{$col} || !_eq_val($rr->{$col}, $cr->{$col})) {
               push @diffs, {
                 component => 'database',
                 kind      => 'field_changed',
                 table     => $table,
                 row_id    => $id,
                 field     => $col,
-                reference => $rr->{$col},
-                candidate => $cr->{$col},
+                reference => exists $rr->{$col} ? $rr->{$col} : '<missing column>',
+                candidate => exists $cr->{$col} ? $cr->{$col} : '<missing column>',
               };
             }
           }
@@ -313,6 +334,13 @@ sub _compare_bind {
       reference => undef,
       candidate => $f,
     } unless $r_files{$f};
+  }
+
+  for my $f (sort keys %{$ref_b->{other_sha256}}) {
+    next unless $c_files{$f};
+    next if _eq_val($ref_b->{other_sha256}{$f}, $cand_b->{other_sha256}{$f});
+    push @diffs, { component => 'bind', kind => 'content_changed', file => $f, field => 'sha256',
+      reference => $ref_b->{other_sha256}{$f}, candidate => $cand_b->{other_sha256}{$f} };
   }
 
   # named.conf exact ordered comparison (ACL/directive ordering matters in BIND!)

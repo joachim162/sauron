@@ -513,8 +513,8 @@ sub _get_form {
       }
     }
   }
-  $target_form ||= $dom->at('main form') || $dom->at('form');
-  return {} unless $target_form;
+  $target_form ||= $dom->at('main form') unless $submit_name;
+  die "LegacyCGI: expected form with submit '$submit_name' not found\n" unless $target_form;
 
   my %params;
   for my $inp ($target_form->find('input')->each) {
@@ -586,6 +586,8 @@ sub _classify_response {
     supported => 1,
     ok        => $ok,
     outcome   => ($ok ? 'ok' : 'rejected'),
+    http_status => $code,
+    response => { errors => \@errors },
     errors    => \@errors,
     messages  => \@success,
     warnings  => \@warnings,

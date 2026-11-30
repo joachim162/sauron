@@ -21,7 +21,7 @@ sub format_result_text {
   push @out, "Scenario: $res->{scenario_id}";
   push @out, "Mode:     $res->{mode}";
   if ($meta->{reference_rev} || $meta->{candidate_rev}) {
-    push @out, "Reference revision: " . ($meta->{reference_rev} // 'n/a');
+    push @out, "Reference revision: " . ($res->{reference_rev} // $meta->{reference_rev} // 'n/a');
     push @out, "Candidate revision: " . ($meta->{candidate_rev} // 'n/a');
   }
   push @out, "";
@@ -93,18 +93,20 @@ sub format_result_text {
 
 sub write_reports {
   my ($report_dir, $run_summary) = @_;
-  return unless defined $report_dir && $report_dir ne '';
-
-  eval { make_path($report_dir) unless -d $report_dir; 1 } or return;
+  use autodie qw(open close);
+  die "Missing report directory\n" unless defined $report_dir && length $report_dir;
+  make_path($report_dir) unless -d $report_dir;
 
   # 1. Machine-readable JSON report
-  if (open(my $jf, '>:raw', "$report_dir/report.json")) {
+  {
+    open(my $jf, '>:raw', "$report_dir/report.json");
     print $jf $JSON->encode($run_summary);
     close($jf);
   }
 
   # 2. Human-readable summary report
-  if (open(my $tf, '>:encoding(UTF-8)', "$report_dir/report.txt")) {
+  {
+    open(my $tf, '>:encoding(UTF-8)', "$report_dir/report.txt");
     print $tf "=== Sauron Behavioral Regression Report ===\n";
     print $tf "Mode:               $run_summary->{mode}\n";
     print $tf "Reference revision: " . ($run_summary->{reference_rev} // 'n/a') . "\n";
@@ -127,11 +129,12 @@ sub write_reports {
   }
 
   # 3. JUnit XML report
-  if (open(my $xf, '>:encoding(UTF-8)', "$report_dir/junit.xml")) {
+  {
+    open(my $xf, '>:encoding(UTF-8)', "$report_dir/junit.xml");
     my $results = $run_summary->{results};
     my $total   = scalar(@$results);
-    my $fails   = $run_summary->{counts}{fail} + $run_summary->{counts}{infra_error};
-    my $skips   = $run_summary->{counts}{unsupported};
+    my $fails   = $run_summary->{counts}{fail} + $run_summary->{counts}{infra_error} + $run_summary->{counts}{unsupported};
+    my $skips   = $run_summary->{counts}{known_inconsistency};
 
     print $xf qq{<?xml version="1.0" encoding="UTF-8"?>\n};
     print $xf sprintf(
@@ -141,12 +144,12 @@ sub write_reports {
     for my $r (@$results) {
       my $name = _xml_esc("$r->{mode}::$r->{scenario_id}");
       print $xf qq{  <testcase classname="SauronBehavioral" name="$name">\n};
-      if ($r->{status} eq 'FAIL' || $r->{status} eq 'INFRA_ERROR') {
+      if ($r->{status} =~ /^(FAIL|INFRA_ERROR|UNSUPPORTED)$/) {
         my $msg = _xml_esc($r->{status});
         my $txt = _xml_esc(format_result_text($r, $run_summary));
         print $xf qq{    <failure message="$msg">$txt</failure>\n};
-      } elsif ($r->{status} eq 'UNSUPPORTED') {
-        my $msg = _xml_esc($r->{reason} // 'Unsupported');
+      } elsif ($r->{status} eq 'KNOWN_INCONSISTENCY') {
+        my $msg = _xml_esc(format_result_text($r, $run_summary));
         print $xf qq{    <skipped message="$msg"/>\n};
       }
       print $xf qq{  </testcase>\n};
@@ -155,6 +158,7 @@ sub write_reports {
     close($xf);
   }
 
+  for (qw(report.json report.txt junit.xml)) { die "Empty report: $report_dir/$_\n" unless -s "$report_dir/$_" }
   return 1;
 }
 

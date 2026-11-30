@@ -28,6 +28,7 @@ wait_for_postgres() {
 
 init_db_if_needed() {
   local dbname="$1"
+  [[ $SAURON_DB_HOST == postgres && $SAURON_DB_USER == sauron_test && $dbname =~ ^sauron_(api|legacy)$ ]] || { echo 'Not a dedicated behavioral DB' >&2; exit 1; }
 
   if ! psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='${dbname}'" | grep -q 1; then
     psql -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"${dbname}\" OWNER \"${SAURON_DB_USER}\";" >/dev/null
@@ -53,6 +54,7 @@ case "$ROLE" in
   legacy-cgi)
     export SAURON_DB_NAME="${SAURON_DB_NAME:-sauron_legacy}"
     init_db_if_needed "$SAURON_DB_NAME"
+    rm -f /var/run/apache2/behavioral-cgisock.*
     exec /usr/sbin/apache2ctl -D FOREGROUND
     ;;
   rest-api)
@@ -67,7 +69,7 @@ case "$ROLE" in
     if [ "$#" -gt 0 ]; then
       exec "$@"
     fi
-    exec prove -lv /srv/sauron/tests/behavioral/t/behavioral.t
+    exec prove -lv /srv/sauron/tests/behavioral/t
     ;;
   *)
     exec "$ROLE" "$@"

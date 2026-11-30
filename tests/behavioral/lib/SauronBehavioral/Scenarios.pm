@@ -84,6 +84,8 @@ my @SCENARIOS = (
   },
   {
     id          => 'host_create_duplicate_conflict',
+    rejection_status => 409,
+    legacy_error => 'Domain name already in use!',
     description => 'Reject duplicate hostname creation without leaving partial database or BIND changes',
     server      => 'test-srv',
     steps       => [
@@ -101,6 +103,8 @@ my @SCENARIOS = (
   },
   {
     id          => 'host_create_invalid_ip',
+    rejection_status => 400,
+    legacy_error => 'Invalid data in form! (code: 1)',
     description => 'Reject invalid IP input on host creation without leaving partial DB state',
     server      => 'test-srv',
     steps       => [
@@ -153,6 +157,7 @@ my @SCENARIOS = (
   },
   {
     id          => 'zone_create_master_and_reverse_workflow',
+    extra_zones => [qw(dept.example.test 20.10.in-addr.arpa)],
     description => 'Sequential workflow: create master zone, update TTL, create reverse zone from CIDR, add host and set TTL, verifying A + PTR in BIND',
     server      => 'test-srv',
     steps       => [
@@ -208,6 +213,7 @@ my @SCENARIOS = (
   },
   {
     id          => 'zone_create_catalog_rfc9432',
+    extra_zones => ['cat.example.test'],
     description => 'Create RFC 9432 catalog zone (type C); verify ttl=0, minimum=0, and valid BIND catalog zone output',
     server      => 'test-srv',
     steps       => [
@@ -277,6 +283,7 @@ my @SCENARIOS = (
   },
   {
     id          => 'vlan_delete_cleanup_deviation',
+    extra_sql => q{INSERT INTO dhcp_entries (id,type,ref,dhcp,comment) VALUES (3,16,1,'option dhcp6.preference 100','unrelated VLAN')},
     description => 'Delete VLAN with IPv4/IPv6 DHCP entries and VMPS fallback; validates ADR 0009 approved deviation handling',
     server      => 'test-srv',
     steps       => [
@@ -299,8 +306,9 @@ sub select_scenarios {
   my ($filter_csv) = @_;
   return all_scenarios() unless defined $filter_csv && $filter_csv ne '';
 
-  my %want = map { $_ => 1 } grep { length } split(/\s*,\s*/, $filter_csv);
-  my @picked = grep { $want{$_->{id}} } @SCENARIOS;
+  my %want = map { $_ => 1 } split(/\s*,\s*/, $filter_csv, -1);
+  my @picked = grep { delete $want{$_->{id}} } @SCENARIOS;
+  die "Unknown scenario selector(s): " . join(', ', sort keys %want) . "\n" if keys %want;
   return \@picked;
 }
 

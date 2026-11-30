@@ -77,6 +77,7 @@ COPY tests/behavioral/docker/apache-sauron.conf /etc/apache2/conf-available/saur
 COPY tests/behavioral/docker/entrypoint.sh /usr/local/bin/behavioral-entrypoint.sh
 
 RUN a2enconf sauron \
+    && ln -sf /proc/self/fd/2 /var/log/apache2/error.log \
     && chmod 755 /usr/local/bin/behavioral-entrypoint.sh \
     && chown -R www-data:www-data /usr/local/sauron/logs /usr/local/sauron/tmp /tmp/sauron-logs \
     && chmod 644 /usr/local/etc/sauron/config /srv/sauron/sauron_api/sauron_a_p_i.yml \

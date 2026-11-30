@@ -10,7 +10,7 @@ sub new {
   my ($class, %args) = @_;
   my $cfg = $args{cfg} or die "cfg required\n";
   my $ua = Mojo::UserAgent->new;
-  $ua->max_redirects(5);
+  $ua->max_redirects(0);
   $ua->request_timeout(30);
 
   return bless {
@@ -31,7 +31,7 @@ sub login {
   );
   my $res = $tx->result;
   die "RestAPI login failed (" . ($res->code // 0) . "): " . $res->body . "\n"
-    unless $res->is_success;
+    unless $res->code == 200 && ref($res->json) eq 'HASH' && $res->headers->set_cookie;
 
   $self->{logged_in} = 1;
   return 1;
@@ -257,7 +257,11 @@ sub _classify_tx {
   my $json = eval { $res->json };
 
   if ($code >= 200 && $code < 300) {
+    die "HTTP $code without expected JSON object\n" unless $code == 204 || ref($json) eq 'HASH';
+    my %values = map { $_ => $json->{$_} } grep { exists $json->{$_} }
+      qw(id hostname domain type name net netname ttl);
     return {
+      response => \%values,
       supported   => 1,
       ok          => 1,
       outcome     => 'ok',
@@ -285,6 +289,7 @@ sub _classify_tx {
       supported   => 1,
       ok          => 0,
       outcome     => 'rejected',
+      response    => { error => $json->{error}, errors => \@errs },
       http_status => $code,
       errors      => \@errs,
       messages    => [],

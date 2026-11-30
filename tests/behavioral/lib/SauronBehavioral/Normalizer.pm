@@ -11,6 +11,8 @@ our @EXPORT_OK = qw(
 
 use POSIX qw(strftime);
 
+our $START;
+
 my %TIMESTAMP_COLUMNS = map { $_ => 1 } qw(
   cdate mdate rdate serial_date lastrun date
 );
@@ -35,11 +37,12 @@ sub normalize_serial {
   # Sauron::Util::new_serial() generates YYYYMMDDHH (incrementing if <= prev).
   # Normalize current-day auto-generated serials so golden snapshots stay valid
   # across hours and calendar days while preserving unbumped vs bumped detection.
-  my $today = strftime('%Y%m%d', localtime);
-  if ($trimmed =~ /^(\d{8})\d{2}$/ && $1 eq $today) {
-    return '<AUTO_SERIAL>';
+  my $end = time;
+  for my $t (($START // $end), $end) {
+    my $generated = strftime('%Y%m%d%H', localtime($t));
+    return '<AUTO_SERIAL>' if $trimmed eq $generated && $trimmed > 2025010101;
   }
-  return $trimmed;
+  die "Unexpected serial '$trimmed' outside fixture values and observation clock window\n";
 }
 
 sub normalize_db_snapshot {
@@ -60,6 +63,9 @@ sub normalize_db_snapshot {
       for my $col (keys %rec) {
         if ($TIMESTAMP_COLUMNS{$col} && defined $rec{$col} && $rec{$col} =~ /^\d+$/) {
           if ($rec{$col} > 0 && !$FIXED_SEED_TIMESTAMPS{$rec{$col}}) {
+            my $end = time;
+            die "Invalid $table.$col timestamp $rec{$col} outside observation window\n"
+              unless $rec{$col} >= ($START // $end) && $rec{$col} <= $end;
             $rec{$col} = '<TIMESTAMP>';
           }
         }

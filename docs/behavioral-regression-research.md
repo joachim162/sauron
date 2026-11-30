@@ -312,7 +312,7 @@ output has no remaining unexpected difference.
 
 Permissions are `contents: read`, checkout uses no persisted credentials,
 there are no privileged services or host ports, timeout limits are 25/45 min,
-matching pushes/PRs are deduplicated by a concurrency group, and no production
+superseded runs within the same event/ref are canceled (push and PR are distinct), and no production
 secret is referenced. Cache was intentionally omitted initially; image/build
 reproducibility and reliable cleanup are more important than speculative time
 savings. BuildKit layer caching can be added after measuring cold runs.
