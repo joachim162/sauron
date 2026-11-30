@@ -15,11 +15,13 @@ my $cli = "$FindBin::Bin/../bin/compare-bundles.pl";
 my $id = 'net_create_subnet';
 local $ENV{BEHAVIORAL_SCENARIOS} = $id;
 sub compare_exit {
-  my ($bundle) = @_;
-  open(my $fh, '>', "$tmp/input") or die $!;
-  print $fh encode_json($bundle);
-  close $fh or die $!;
-  return SauronBehavioral::BindCollector::_exec_capture($^X, $cli, '--reference', "$tmp/input", '--candidate', "$tmp/input");
+  my ($ref, $cand) = @_;
+  for my $side (['input', $ref], ['output', $cand // $ref]) {
+    open(my $fh, '>', "$tmp/$side->[0]") or die $!;
+    print $fh encode_json($side->[1]);
+    close $fh or die $!;
+  }
+  return SauronBehavioral::BindCollector::_exec_capture($^X, $cli, '--reference', "$tmp/input", '--candidate', "$tmp/output");
 }
 my $bundle = { schema_version => 2, git_rev => 'test', scenarios => {} };
 my ($empty, $diag) = compare_exit($bundle);
@@ -32,6 +34,30 @@ for my $path (qw(legacy rest_api)) {
   $bundle->{scenarios}{$id}{$path} = decode_json(<$fh>);
 }
 is((compare_exit($bundle))[0], 0, 'complete bundle positive control');
+for my $probe (
+  ['SOA TTL', sub { $_[0]{bind}{zones}{'example.test.zone'}{soa}{ttl} = '17' }, qr/SOA\.ttl/],
+  ['root hints', sub { $_[0]{bind}{other_sha256}{'named.ca'} = '1' x 64 }, qr/named\.ca.*content_changed/],
+) {
+  my $cand = decode_json(encode_json($bundle));
+  $probe->[1]->($cand->{scenarios}{$id}{legacy});
+  my ($rc, $msg) = compare_exit($bundle, $cand);
+  isnt($rc, 0, "$probe->[0] regression fails comparison");
+  like($msg, $probe->[2], "$probe->[0] diagnostic names the change");
+}
+{
+  local $ENV{BEHAVIORAL_SCENARIOS} = 'host_create_duplicate_conflict';
+  my $sc = $ENV{BEHAVIORAL_SCENARIOS};
+  my %obs;
+  for my $path (qw(legacy rest_api)) {
+    open(my $fh, '<:raw', "$expected/$sc.$path.json") or die $!;
+    local $/;
+    $obs{$path} = decode_json(<$fh>);
+  }
+  $obs{rest_api}{steps}[0]{http_status} = 403;
+  my ($rc, $msg) = compare_exit({ %$bundle, scenarios => { $sc => \%obs } });
+  isnt($rc, 0, 'wrong rejection cannot pass even between identical bundles');
+  like($msg, qr/http_status: expected 409, got 403/, 'wrong status diagnostic');
+}
 my $legacy = $bundle->{scenarios}{$id}{legacy};
 {
   local $legacy->{bind}{zones}{'example.test.zone'};
