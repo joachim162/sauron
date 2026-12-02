@@ -5,6 +5,8 @@ use Exporter 'import';
 our @EXPORT_OK = qw(validate_observation required_columns);
 use JSON::PP;
 use File::Basename qw(dirname);
+use SauronBehavioral::ResponseContract qw(validate_rest_response);
+use SauronBehavioral::Normalizer qw(normalize_serial);
 my $columns;
 sub required_columns {
   return $columns if $columns;
@@ -19,7 +21,7 @@ sub validate_observation {
   my $label = "$sc->{id} ($path)";
   die "$label: missing observation\n" unless ref($obs) eq 'HASH';
   die "$label: $obs->{infra_error}\n" if $obs->{infra_error};
-  die "$label: invalid observation version\n" unless ($obs->{schema_version} // 0) == 2;
+  die "$label: invalid observation version\n" unless ($obs->{schema_version} // 0) == 3;
   die "$label: missing steps\n" unless ref($obs->{steps}) eq 'ARRAY';
   for my $i (0 .. $#{$sc->{steps}}) {
     my $op = $sc->{steps}[$i]{op};
@@ -40,10 +42,7 @@ sub validate_observation {
         unless ($s->{http_status} // 0) == $status;
       die "$label $op: missing response fields\n" unless ref($s->{response}) eq 'HASH' &&
         ($status == 204 || ($status >= 400 ? @{$s->{response}{errors} // []} : defined $s->{response}{id}));
-      my $params = $sc->{steps}[$i]{params};
-      if ($status < 204 && $op =~ /^host\./) {
-        die "$label $op: wrong response domain\n" unless ($s->{response}{domain} // '') eq $params->{hostname};
-      }
+      validate_rest_response("$label $op", $op, $sc->{steps}[$i]{params} // {}, $s, $obs, $status);
     }
   }
   die "$label: unexpected step count\n" unless @{$sc->{steps}} == @{$obs->{steps}};
@@ -57,6 +56,21 @@ sub validate_observation {
   }
   die "$label: missing fixture server\n" unless grep { ($_->{name} // '') eq $sc->{server} } @{$db->{servers}};
   my $b = $obs->{bind};
+  my $guard = $b->{serial_guard};
+  die "$label: missing or failed --noupdateserial guard\n" unless ref($guard) eq 'HASH'
+    && ($guard->{version} // 0) == 1 && $guard->{ok};
+  for my $map (qw(zones after_zones)) {
+    for my $zone (values %{$guard->{$map}}) {
+      die "$label: incomplete serial guard evidence ($map)\n" unless ref($zone) eq 'HASH'
+        && !grep { !exists $zone->{$_} } qw(id name serial serial_date);
+    }
+  }
+  for ('example.test','10.10.in-addr.arpa', @{$sc->{extra_zones} // []}) {
+    for my $field (qw(id serial serial_date)) {
+      die "$label: missing serial guard for $_.$field\n"
+        unless exists $guard->{zones}{$_} && exists $guard->{zones}{$_}{$field};
+    }
+  }
   for (qw(generator_ok checkconf_ok)) { die "$label: BIND $_ unsuccessful\n" unless ($b->{$_} // 0) == 1 }
   die "$label: missing or unsuccessful generator_rc\n" unless defined($b->{generator_rc}) && $b->{generator_rc} == 0;
   die "$label: missing named.conf directives\n" unless @{$b->{named_conf} // []};

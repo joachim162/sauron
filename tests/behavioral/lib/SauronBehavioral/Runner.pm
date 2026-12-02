@@ -107,7 +107,7 @@ sub execute_scenario_on_path {
     db    => $db_snap,
     bind  => $bind_snap,
   });
-  $obs->{schema_version} = 2;
+  $obs->{schema_version} = 3;
   $obs->{path} = $path_name;
   return $obs;
 }
@@ -123,7 +123,7 @@ sub run_suite {
     die "Snapshot staging requires golden_master mode and the complete plan\n" unless $mode eq 'golden_master' && !$cfg->{scenarios};
   } elsif ($mode ne 'legacy_vs_rest_api') {
     $producer = _read_json("$cfg->{expected_dir}/manifest.json");
-    die "Invalid golden provenance\n" unless $producer->{schema_version} == 2 && $producer->{application_rev};
+    die "Invalid golden provenance\n" unless $producer->{schema_version} == 3 && $producer->{application_rev};
   }
   my @results;
 
@@ -241,7 +241,7 @@ sub run_suite {
     for my $file (sort @inputs) {
       $digest->add(substr($file, length($cfg->{base_dir})), "\0", _digest($file));
     }
-    _write_json("$stage/manifest.json", { schema_version => 2, application_rev => $cfg->{git_rev},
+    _write_json("$stage/manifest.json", { schema_version => 3, application_rev => $cfg->{git_rev},
       harness_rev => $ENV{BEHAVIORAL_HARNESS_REV} || $cfg->{git_rev}, harness_sha256 => $digest->hexdigest, fixture_sha256 => _digest($cfg->{fixture_sql}),
       captured_at => strftime('%Y-%m-%dT%H:%M:%SZ', gmtime) });
     chmod 0755, $stage or die "Cannot make proposed captures readable: $!\n";
@@ -261,7 +261,7 @@ sub capture_bundle {
   my $scenarios = select_scenarios($cfg->{scenarios});
 
   my %bundle = (
-    schema_version => 2,
+    schema_version => 3,
     git_rev        => $cfg->{git_rev} || 'unknown',
     captured_at    => strftime('%Y-%m-%dT%H:%M:%SZ', gmtime),
     scenarios      => {},
@@ -289,7 +289,7 @@ sub compare_bundles {
 
   my %all_ids = map { $_->{id} => $_ } @{select_scenarios($ENV{BEHAVIORAL_SCENARIOS})};
   for my $bundle ($ref_bundle, $cand_bundle) {
-    die "Unsupported bundle schema_version\n" unless ($bundle->{schema_version} // 0) == 2;
+    die "Unsupported bundle schema_version\n" unless ($bundle->{schema_version} // 0) == 3;
     die "Missing bundle revision\n" unless $bundle->{git_rev};
     die "Missing bundle scenarios object\n" unless ref($bundle->{scenarios}) eq 'HASH';
     for my $id (keys %{$bundle->{scenarios}}) {

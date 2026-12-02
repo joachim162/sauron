@@ -258,10 +258,8 @@ sub _classify_tx {
 
   if ($code >= 200 && $code < 300) {
     die "HTTP $code without expected JSON object\n" unless $code == 204 || ref($json) eq 'HASH';
-    my %values = map { $_ => $json->{$_} } grep { exists $json->{$_} }
-      qw(id hostname domain type name net netname ttl);
     return {
-      response => \%values,
+      response => $code == 204 ? {} : $json,
       supported   => 1,
       ok          => 1,
       outcome     => 'ok',

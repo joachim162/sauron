@@ -7,6 +7,7 @@ use File::Temp qw(tempdir);
 use File::Find qw(find);
 use Digest::SHA qw(sha256_hex);
 use SauronBehavioral::Normalizer qw(normalize_serial);
+use SauronBehavioral::SerialGuard qw(assert_zone_serial_guard);
 
 sub collect_bind_state {
   my ($cfg, $dbname, $server) = @_;
@@ -53,7 +54,7 @@ sub collect_bind_state {
   }
   return { server => $server, generator_ok => 1, generator_rc => 0, checkconf_ok => 1,
     checkconf_err => '', named_conf => \@conf, files => [sort keys %files], zones => \%zones,
-    other_sha256 => \%other };
+    other_sha256 => \%other, serial_guard => assert_zone_serial_guard($cfg, $dbname) };
 }
 
 sub _zone {

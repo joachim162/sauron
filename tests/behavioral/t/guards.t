@@ -23,7 +23,7 @@ sub compare_exit {
   }
   return SauronBehavioral::BindCollector::_exec_capture($^X, $cli, '--reference', "$tmp/input", '--candidate', "$tmp/output");
 }
-my $bundle = { schema_version => 2, git_rev => 'test', scenarios => {} };
+my $bundle = { schema_version => 3, git_rev => 'test', scenarios => {} };
 my ($empty, $diag) = compare_exit($bundle);
 isnt($empty, 0, 'empty coverage cannot pass');
 like($diag, qr/$id.*not present/, 'missing required scenario named in diagnostic');
