@@ -136,6 +136,8 @@ To approve an intentional behavioral change:
 4. Once reviewed, copy the complete proposed set (including `manifest.json`) into `tests/behavioral/expected/` and commit the snapshot diff separately. The manifest identifies the application revision, fixture digest, harness content digest and format.
 5. Obtain review approval. A snapshot update must not be hidden as a CI fix.
 
+Format 3 preserves the full REST resource object returned by successful create/update operations, normalized only for intended time/serial markers. `ResponseContract.pm` checks response semantics against each operation's inputs and the current scenario: host IP arrays and forward/reverse flags, retained metadata, alias and group values, ordered ACL members, zone transforms and subnet properties. Automatic allocations must fall within the supplied subnet and seeded allocation range. Missing or incorrect fields fail even if database and BIND state remain correct. HTTP structure is not compared with legacy HTML.
+
 Snapshots preserve all compared domain rows, ordered `named.conf` lines, each
 zone's RRset with TTLs, SOA parameters, generated file lists, and validator
 status. If a snapshot cannot be produced reliably, it must be fixed or
@@ -171,6 +173,7 @@ Normalization is intentionally narrower than the comparison surface:
   deterministic, without dropping history rows.
 * Only the synthetic login user's `last`/`last_from` login-audit fields are
   normalized. Other user table fields and other users remain strict.
+* REST response date/time fields are replaced with bounded markers without discarding null/present distinctions. Zone serials follow the same rules as the database snapshot.
 * `named.conf` retains directive order (which is significant for ACLs), and
   removes only the generated version/time/user header banner. No TTL is ever
   discarded. `--noupdateserial` computes, but does not write, the generated
@@ -187,6 +190,8 @@ in `lib/SauronBehavioral/DB.pm`:
   `personal_access_tokens` (different transports).
 
 Empty tables are retained. The required columns of the base schema are in `fixtures/columns.json`. Static data (`settings`, `root_servers`, `ether_info`, `hinfo_templates`, `leases`, `news`) must also be unchanged from the seeded state on each path. This is not a sequence, schema type, index, or migration test.
+
+Before and after each generator invocation, `SerialGuard.pm` reads and compares only zone IDs, `zones.serial` and `zones.serial_date`. Both reads must succeed, and NULL-safe equality is required because `--noupdateserial` computes but must not persist serial changes. The application DB snapshot remains before generation; other generator maintenance effects are not governed by this check. The guard evidence is included under `bind.serial_guard`, and observation admission revalidates its per-zone invariants.
 
 `history` is **included**, which is how audit differences were discovered; it
 is not silently excluded as "irrelevant stuff".

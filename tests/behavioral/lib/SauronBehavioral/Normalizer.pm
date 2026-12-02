@@ -129,7 +129,7 @@ sub _normalize_response_values {
       if ($DYNAMIC_RESPONSE_TIMES{$key}) {
         if (defined $value->{$key} && $value->{$key} =~ /^\d+$/) {
           $value->{$key} = normalize_db_snapshot({ row => [{$key => $value->{$key}}] })->{row}[0]{$key};
-        } else {
+        } elsif (defined $value->{$key} && length $value->{$key}) {
           $value->{$key} = '<DYNAMIC_TIME>';
         }
       } elsif (defined($field) && $field eq 'zone' && $key eq 'serial' && defined $value->{$key}) {
