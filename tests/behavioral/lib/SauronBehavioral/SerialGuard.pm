@@ -8,13 +8,14 @@ use SauronBehavioral::DB qw(connect_db);
 use Time::HiRes qw(sleep);
 
 sub assert_zone_serial_guard {
-  my ($cfg, $db, $generate) = @_;
+  my ($cfg, $db, $generate, $reader) = @_;
   die "Serial guard requires the generator callback\n" unless ref($generate) eq 'CODE';
-  my $before = eval { _regions($cfg, $db, '0.5') };
+  $reader ||= \&_regions;
+  my $before = eval { $reader->($cfg, $db) };
   die "Serial guard query before generator failed (db=$db): $@" if $@;
   eval { $generate->(); 1 } or die "Serial guard generator invocation failed (db=$db): $@";
   sleep 1;
-  my $after = eval { _regions($cfg, $db, '--serial-guard-after') };
+  my $after = eval { $reader->($cfg, $db) };
   die "Serial guard query after generator failed (db=$db): $@" if $@;
   assert_serials_unchanged($before, $after);
   return { version => 1, ok => JSON::PP::true, zones => $before, after_zones => $after };
