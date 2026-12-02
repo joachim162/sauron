@@ -68,6 +68,42 @@
       "other_sha256" : {
          "named.ca" : "912dd3efc86d009f31bec87f17e7620d0df702e01a1681811c4fed0f0bc6b078"
       },
+      "serial_guard" : {
+         "after_zones" : {
+            "10.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 2,
+               "name" : "10.10.in-addr.arpa",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            },
+            "example.test" : {
+               "delay" : "",
+               "id" : 1,
+               "name" : "example.test",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            }
+         },
+         "ok" : true,
+         "version" : 1,
+         "zones" : {
+            "10.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 2,
+               "name" : "10.10.in-addr.arpa",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            },
+            "example.test" : {
+               "delay" : "",
+               "id" : 1,
+               "name" : "example.test",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            }
+         }
+      },
       "server" : "test-srv",
       "zones" : {
          "10.10.in-addr.arpa.zone" : {
@@ -932,7 +968,7 @@
          }
       ]
    },
-   "schema_version" : 2,
+   "schema_version" : 3,
    "steps" : [
       {
          "http_status" : 201,
@@ -940,8 +976,44 @@
          "op" : "acl.create",
          "outcome" : "ok",
          "response" : {
+            "acl" : [
+               {
+                  "acl" : -1,
+                  "comment" : "corp",
+                  "ip" : "10.10.0.0/16",
+                  "mode" : 0,
+                  "op" : 0,
+                  "tkey" : -1
+               },
+               {
+                  "acl" : -1,
+                  "comment" : "deny guest",
+                  "ip" : "10.10.99.0/24",
+                  "mode" : 0,
+                  "op" : 1,
+                  "tkey" : -1
+               },
+               {
+                  "acl" : 3,
+                  "comment" : "localhost builtin",
+                  "ip" : null,
+                  "mode" : 1,
+                  "op" : 0,
+                  "tkey" : -1
+               }
+            ],
+            "builtin" : false,
+            "cdate" : "<TIMESTAMP>",
+            "cdate_str" : "<DYNAMIC_TIME>",
+            "comment" : "Trusted client networks",
+            "cuser" : "admin",
             "id" : 11,
-            "name" : "trusted_nets"
+            "mdate" : null,
+            "mdate_str" : "",
+            "muser" : "unknown",
+            "name" : "trusted_nets",
+            "ref_count" : 0,
+            "server_id" : 1
          },
          "supported" : 1
       }

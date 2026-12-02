@@ -61,6 +61,42 @@
       "other_sha256" : {
          "named.ca" : "912dd3efc86d009f31bec87f17e7620d0df702e01a1681811c4fed0f0bc6b078"
       },
+      "serial_guard" : {
+         "after_zones" : {
+            "10.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 2,
+               "name" : "10.10.in-addr.arpa",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            },
+            "example.test" : {
+               "delay" : "",
+               "id" : 1,
+               "name" : "example.test",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            }
+         },
+         "ok" : true,
+         "version" : 1,
+         "zones" : {
+            "10.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 2,
+               "name" : "10.10.in-addr.arpa",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            },
+            "example.test" : {
+               "delay" : "",
+               "id" : 1,
+               "name" : "example.test",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            }
+         }
+      },
       "server" : "test-srv",
       "zones" : {
          "10.10.in-addr.arpa.zone" : {
@@ -874,7 +910,7 @@
          }
       ]
    },
-   "schema_version" : 2,
+   "schema_version" : 3,
    "steps" : [
       {
          "http_status" : 200,
@@ -882,10 +918,97 @@
          "op" : "host.update",
          "outcome" : "ok",
          "response" : {
+            "alias" : -1,
+            "asset_id" : null,
+            "card_info" : "&nbsp;",
+            "cdate" : 1700000000,
+            "cdate_str" : "<DYNAMIC_TIME>",
+            "class" : "IN",
+            "cname_txt" : null,
+            "comment" : "Seed app host",
+            "cuser" : "seed",
+            "dept" : null,
+            "dhcp_date" : null,
+            "dhcp_date_str" : "",
+            "dhcp_info" : null,
             "domain" : "app01",
+            "duid" : null,
+            "email" : null,
+            "ether" : "AABBCCDDEE10",
+            "ether_alias" : -1,
+            "ether_alias_info" : null,
+            "expiration" : null,
+            "flags" : 0,
+            "fqdn" : "app01.example.test",
+            "grp" : 1,
+            "grp_rec" : {
+               "alevel" : 0,
+               "cdate" : 1700000000,
+               "cdate_str" : "<DYNAMIC_TIME>",
+               "comment" : "Web server group",
+               "cuser" : "seed",
+               "dhcp" : [
+                  [
+                     "DHCP",
+                     "Comments",
+                     "Format"
+                  ]
+               ],
+               "dhcp6" : [
+                  [
+                     "DHCP",
+                     "Comments",
+                     "Format"
+                  ]
+               ],
+               "id" : 1,
+               "mdate" : null,
+               "mdate_str" : "",
+               "muser" : "unknown",
+               "name" : "web-servers",
+               "printer" : [
+                  [
+                     "PRINTER",
+                     "Comments"
+                  ]
+               ],
+               "type" : 1,
+               "vmps" : -1
+            },
+            "hinfo_hw" : null,
+            "hinfo_sw" : null,
+            "host_group" : "web-servers",
+            "huser" : null,
+            "iaid" : null,
             "id" : 3,
+            "info" : "Updated app server",
+            "ips" : [
+               {
+                  "forward" : true,
+                  "ip" : "10.10.1.11",
+                  "reverse" : true
+               }
+            ],
+            "loc" : null,
+            "location" : null,
+            "mdate" : "<TIMESTAMP>",
+            "mdate_str" : "<DYNAMIC_TIME>",
+            "misc" : null,
+            "model" : null,
+            "muser" : "admin",
+            "mx" : -1,
+            "prn" : false,
+            "router" : 0,
+            "rp_mbox" : ".",
+            "rp_txt" : ".",
+            "serial" : null,
+            "server" : "test-srv",
+            "server_id" : 1,
+            "static_alias" : 1,
             "ttl" : 600,
-            "type" : "host"
+            "type" : "host",
+            "wks" : -1,
+            "zone_id" : 1
          },
          "supported" : 1
       }

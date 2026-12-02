@@ -75,6 +75,70 @@
       "other_sha256" : {
          "named.ca" : "912dd3efc86d009f31bec87f17e7620d0df702e01a1681811c4fed0f0bc6b078"
       },
+      "serial_guard" : {
+         "after_zones" : {
+            "10.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 2,
+               "name" : "10.10.in-addr.arpa",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            },
+            "20.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 12,
+               "name" : "20.10.in-addr.arpa",
+               "serial" : "1999123001",
+               "serial_date" : 0
+            },
+            "dept.example.test" : {
+               "delay" : "",
+               "id" : 11,
+               "name" : "dept.example.test",
+               "serial" : "1999123001",
+               "serial_date" : 0
+            },
+            "example.test" : {
+               "delay" : "",
+               "id" : 1,
+               "name" : "example.test",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            }
+         },
+         "ok" : true,
+         "version" : 1,
+         "zones" : {
+            "10.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 2,
+               "name" : "10.10.in-addr.arpa",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            },
+            "20.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 12,
+               "name" : "20.10.in-addr.arpa",
+               "serial" : "1999123001",
+               "serial_date" : 0
+            },
+            "dept.example.test" : {
+               "delay" : "",
+               "id" : 11,
+               "name" : "dept.example.test",
+               "serial" : "1999123001",
+               "serial_date" : 0
+            },
+            "example.test" : {
+               "delay" : "",
+               "id" : 1,
+               "name" : "example.test",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            }
+         }
+      },
       "server" : "test-srv",
       "zones" : {
          "10.10.in-addr.arpa.zone" : {
@@ -1206,7 +1270,7 @@
          }
       ]
    },
-   "schema_version" : 2,
+   "schema_version" : 3,
    "steps" : [
       {
          "http_status" : 201,
@@ -1214,8 +1278,26 @@
          "op" : "zone.create",
          "outcome" : "ok",
          "response" : {
+            "active" : true,
+            "cdate" : "<TIMESTAMP>",
+            "chknames" : "D",
+            "class" : "in",
+            "comment" : "Department zone",
+            "cuser" : "admin",
+            "dummy" : false,
+            "flags" : 0,
+            "forward" : "D",
             "id" : 11,
+            "mdate" : null,
+            "muser" : "unknown",
             "name" : "dept.example.test",
+            "nnotify" : "D",
+            "rdate" : 0,
+            "reverse" : false,
+            "reversenet" : null,
+            "serial" : "1999123001",
+            "serial_date" : 0,
+            "server_id" : 1,
             "type" : "M"
          },
          "supported" : 1
@@ -1226,8 +1308,26 @@
          "op" : "zone.update",
          "outcome" : "ok",
          "response" : {
+            "active" : true,
+            "cdate" : "<TIMESTAMP>",
+            "chknames" : "D",
+            "class" : "in",
+            "comment" : "Department zone with custom TTL",
+            "cuser" : "admin",
+            "dummy" : false,
+            "flags" : 0,
+            "forward" : "D",
             "id" : 11,
+            "mdate" : "<TIMESTAMP>",
+            "muser" : "admin",
             "name" : "dept.example.test",
+            "nnotify" : "D",
+            "rdate" : 0,
+            "reverse" : false,
+            "reversenet" : null,
+            "serial" : "1999123001",
+            "serial_date" : 0,
+            "server_id" : 1,
             "ttl" : 1800,
             "type" : "M"
          },
@@ -1239,8 +1339,26 @@
          "op" : "zone.create",
          "outcome" : "ok",
          "response" : {
+            "active" : true,
+            "cdate" : "<TIMESTAMP>",
+            "chknames" : "D",
+            "class" : "in",
+            "comment" : "Department reverse zone",
+            "cuser" : "admin",
+            "dummy" : false,
+            "flags" : 0,
+            "forward" : "D",
             "id" : 12,
+            "mdate" : null,
+            "muser" : "unknown",
             "name" : "20.10.in-addr.arpa",
+            "nnotify" : "D",
+            "rdate" : 0,
+            "reverse" : true,
+            "reversenet" : "10.20.0.0/16",
+            "serial" : "1999123001",
+            "serial_date" : 0,
+            "server_id" : 1,
             "type" : "M"
          },
          "supported" : 1
@@ -1251,10 +1369,63 @@
          "op" : "host.create",
          "outcome" : "ok",
          "response" : {
+            "alias" : -1,
+            "asset_id" : null,
+            "card_info" : "&nbsp;",
+            "cdate" : "<TIMESTAMP>",
+            "cdate_str" : "<DYNAMIC_TIME>",
+            "class" : "IN",
+            "cname_txt" : null,
+            "comment" : null,
+            "cuser" : "admin",
+            "dept" : null,
+            "dhcp_date" : null,
+            "dhcp_date_str" : "",
+            "dhcp_info" : null,
             "domain" : "db01",
+            "duid" : null,
+            "email" : null,
+            "ether" : null,
+            "ether_alias" : -1,
+            "ether_alias_info" : null,
+            "expiration" : null,
+            "flags" : 0,
+            "fqdn" : "db01.dept.example.test",
+            "grp" : -1,
+            "hinfo_hw" : null,
+            "hinfo_sw" : null,
+            "host_group" : null,
+            "huser" : null,
+            "iaid" : null,
             "id" : 13,
+            "info" : null,
+            "ips" : [
+               {
+                  "forward" : true,
+                  "ip" : "10.20.1.5",
+                  "reverse" : true
+               }
+            ],
+            "loc" : null,
+            "location" : null,
+            "mdate" : null,
+            "mdate_str" : "",
+            "misc" : null,
+            "model" : null,
+            "muser" : "unknown",
+            "mx" : -1,
+            "prn" : false,
+            "router" : 0,
+            "rp_mbox" : ".",
+            "rp_txt" : ".",
+            "serial" : null,
+            "server" : "test-srv",
+            "server_id" : 1,
+            "static_alias" : 1,
             "ttl" : null,
-            "type" : "host"
+            "type" : "host",
+            "wks" : -1,
+            "zone_id" : 11
          },
          "supported" : 1
       },
@@ -1264,10 +1435,63 @@
          "op" : "host.update",
          "outcome" : "ok",
          "response" : {
+            "alias" : -1,
+            "asset_id" : null,
+            "card_info" : "&nbsp;",
+            "cdate" : "<TIMESTAMP>",
+            "cdate_str" : "<DYNAMIC_TIME>",
+            "class" : "IN",
+            "cname_txt" : null,
+            "comment" : null,
+            "cuser" : "admin",
+            "dept" : null,
+            "dhcp_date" : null,
+            "dhcp_date_str" : "",
+            "dhcp_info" : null,
             "domain" : "db01",
+            "duid" : null,
+            "email" : null,
+            "ether" : null,
+            "ether_alias" : -1,
+            "ether_alias_info" : null,
+            "expiration" : null,
+            "flags" : 0,
+            "fqdn" : "db01.dept.example.test",
+            "grp" : -1,
+            "hinfo_hw" : null,
+            "hinfo_sw" : null,
+            "host_group" : null,
+            "huser" : null,
+            "iaid" : null,
             "id" : 13,
+            "info" : null,
+            "ips" : [
+               {
+                  "forward" : true,
+                  "ip" : "10.20.1.5",
+                  "reverse" : true
+               }
+            ],
+            "loc" : null,
+            "location" : null,
+            "mdate" : "<TIMESTAMP>",
+            "mdate_str" : "<DYNAMIC_TIME>",
+            "misc" : null,
+            "model" : null,
+            "muser" : "admin",
+            "mx" : -1,
+            "prn" : false,
+            "router" : 0,
+            "rp_mbox" : ".",
+            "rp_txt" : ".",
+            "serial" : null,
+            "server" : "test-srv",
+            "server_id" : 1,
+            "static_alias" : 1,
             "ttl" : 900,
-            "type" : "host"
+            "type" : "host",
+            "wks" : -1,
+            "zone_id" : 11
          },
          "supported" : 1
       }

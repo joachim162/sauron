@@ -55,6 +55,42 @@
       "other_sha256" : {
          "named.ca" : "912dd3efc86d009f31bec87f17e7620d0df702e01a1681811c4fed0f0bc6b078"
       },
+      "serial_guard" : {
+         "after_zones" : {
+            "10.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 2,
+               "name" : "10.10.in-addr.arpa",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            },
+            "example.test" : {
+               "delay" : "",
+               "id" : 1,
+               "name" : "example.test",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            }
+         },
+         "ok" : true,
+         "version" : 1,
+         "zones" : {
+            "10.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 2,
+               "name" : "10.10.in-addr.arpa",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            },
+            "example.test" : {
+               "delay" : "",
+               "id" : 1,
+               "name" : "example.test",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            }
+         }
+      },
       "server" : "test-srv",
       "zones" : {
          "10.10.in-addr.arpa.zone" : {
@@ -843,7 +879,7 @@
          }
       ]
    },
-   "schema_version" : 2,
+   "schema_version" : 3,
    "steps" : [
       {
          "http_status" : 200,

@@ -61,6 +61,42 @@
       "other_sha256" : {
          "named.ca" : "912dd3efc86d009f31bec87f17e7620d0df702e01a1681811c4fed0f0bc6b078"
       },
+      "serial_guard" : {
+         "after_zones" : {
+            "10.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 2,
+               "name" : "10.10.in-addr.arpa",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            },
+            "example.test" : {
+               "delay" : "",
+               "id" : 1,
+               "name" : "example.test",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            }
+         },
+         "ok" : true,
+         "version" : 1,
+         "zones" : {
+            "10.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 2,
+               "name" : "10.10.in-addr.arpa",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            },
+            "example.test" : {
+               "delay" : "",
+               "id" : 1,
+               "name" : "example.test",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            }
+         }
+      },
       "server" : "test-srv",
       "zones" : {
          "10.10.in-addr.arpa.zone" : {
@@ -898,7 +934,7 @@
          }
       ]
    },
-   "schema_version" : 2,
+   "schema_version" : 3,
    "steps" : [
       {
          "http_status" : 201,
@@ -906,10 +942,29 @@
          "op" : "net.create",
          "outcome" : "ok",
          "response" : {
+            "alevel" : 0,
+            "cdate" : "<TIMESTAMP>",
+            "comment" : "Floor 2 subnet",
+            "cuser" : "admin",
+            "dhcp_l" : [],
+            "dummy" : false,
             "id" : 11,
+            "ip_policy" : 0,
+            "mdate" : null,
+            "muser" : "unknown",
             "name" : "Office Subnet",
             "net" : "10.10.20.0/24",
-            "netname" : "office-sub"
+            "netname" : "office-sub",
+            "no_dhcp" : false,
+            "private_flag" : false,
+            "range_end" : "10.10.20.254",
+            "range_start" : "10.10.20.1",
+            "rp_mbox" : ".",
+            "rp_txt" : ".",
+            "server_id" : 1,
+            "subnet" : true,
+            "vlan" : -1,
+            "vlan_name" : null
          },
          "supported" : 1
       }

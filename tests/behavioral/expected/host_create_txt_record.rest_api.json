@@ -61,6 +61,42 @@
       "other_sha256" : {
          "named.ca" : "912dd3efc86d009f31bec87f17e7620d0df702e01a1681811c4fed0f0bc6b078"
       },
+      "serial_guard" : {
+         "after_zones" : {
+            "10.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 2,
+               "name" : "10.10.in-addr.arpa",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            },
+            "example.test" : {
+               "delay" : "",
+               "id" : 1,
+               "name" : "example.test",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            }
+         },
+         "ok" : true,
+         "version" : 1,
+         "zones" : {
+            "10.10.in-addr.arpa" : {
+               "delay" : "",
+               "id" : 2,
+               "name" : "10.10.in-addr.arpa",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            },
+            "example.test" : {
+               "delay" : "",
+               "id" : 1,
+               "name" : "example.test",
+               "serial" : "2025010101",
+               "serial_date" : 1700000000
+            }
+         }
+      },
       "server" : "test-srv",
       "zones" : {
          "10.10.in-addr.arpa.zone" : {
@@ -925,7 +961,7 @@
          }
       ]
    },
-   "schema_version" : 2,
+   "schema_version" : 3,
    "steps" : [
       {
          "http_status" : 201,
@@ -933,10 +969,63 @@
          "op" : "host.create",
          "outcome" : "ok",
          "response" : {
+            "alias" : -1,
+            "asset_id" : null,
+            "card_info" : "&nbsp;",
+            "cdate" : "<TIMESTAMP>",
+            "cdate_str" : "<DYNAMIC_TIME>",
+            "class" : "IN",
+            "cname_txt" : "v=DMARC1; p=none",
+            "comment" : "DMARC policy",
+            "cuser" : "admin",
+            "dept" : null,
+            "dhcp_date" : null,
+            "dhcp_date_str" : "",
+            "dhcp_info" : null,
             "domain" : "_dmarc",
+            "duid" : null,
+            "email" : null,
+            "ether" : null,
+            "ether_alias" : -1,
+            "ether_alias_info" : null,
+            "expiration" : null,
+            "flags" : 0,
+            "fqdn" : "_dmarc.example.test",
+            "grp" : -1,
+            "hinfo_hw" : null,
+            "hinfo_sw" : null,
+            "host_group" : null,
+            "huser" : null,
+            "iaid" : null,
             "id" : 11,
+            "info" : null,
+            "ips" : [],
+            "loc" : null,
+            "location" : null,
+            "mdate" : null,
+            "mdate_str" : "",
+            "misc" : null,
+            "model" : null,
+            "muser" : "unknown",
+            "mx" : -1,
+            "prn" : false,
+            "router" : 0,
+            "rp_mbox" : ".",
+            "rp_txt" : ".",
+            "serial" : null,
+            "server" : "test-srv",
+            "server_id" : 1,
+            "static_alias" : 1,
             "ttl" : null,
-            "type" : "txt"
+            "txt_l" : [
+               {
+                  "comment" : "DMARC policy",
+                  "txt" : "v=DMARC1; p=none"
+               }
+            ],
+            "type" : "txt",
+            "wks" : -1,
+            "zone_id" : 1
          },
          "supported" : 1
       }
