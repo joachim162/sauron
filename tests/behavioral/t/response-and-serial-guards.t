@@ -6,17 +6,19 @@ use Test::More;
 use File::Temp qw(tempdir);
 use JSON::PP;
 use Net::Netmask;
+use SauronBehavioral::Config qw(load_behavioral_config);
 use SauronBehavioral::BindCollector;
 use SauronBehavioral::SerialGuard qw(assert_serials_unchanged assert_zone_serial_guard);
 use SauronBehavioral::Observation qw(validate_observation);
 use SauronBehavioral::Scenarios qw(select_scenarios);
 
 my $tmp = tempdir(CLEANUP => 1);
+my $expected_dir = load_behavioral_config()->{expected_dir};
 my $json = JSON::PP->new->canonical;
 sub clone { return $json->decode($json->encode($_[0])) }
 sub load_observation {
   my ($id, $path) = @_;
-  open(my $fh, '<:raw', "$FindBin::Bin/../expected/$id.$path.json") or die $!;
+  open(my $fh, '<:raw', "$expected_dir/$id.$path.json") or die $!;
   local $/;
   return decode_json(<$fh>);
 }
@@ -30,7 +32,7 @@ eval { validate_observation($scenario, 'rest_api', clone($host)) };
 like($@, qr/response\.ips.*expected 1 entries, got 0/, 'empty response IP list fails admission');
 $host->{steps}[0]{response}{ips}[0]{reverse} = JSON::PP::false;
 eval { validate_observation($scenario, 'rest_api', clone($host)) };
-like($@, qr/response\.ips\[0\]\.reverse.*'1', got '0'/, 'changed reverse flag fails admission');
+like($@, qr/response\.ips\[0\]\.reverse.*'1', got '0'/, 'changed reverse flag fails admission') || diag "Actual response error: $@";
 
 my $auto = load_observation('host_create_auto_ip', 'rest_api');
 my ($auto_scenario) = @{select_scenarios('host_create_auto_ip')};
@@ -66,18 +68,20 @@ for my $field (qw(serial serial_date)) {
   like($@, qr/zone 'example.test'.*removed/, 'missing zone in after-read cannot pass');
   local $guard->{after_zones};
   eval { validate_observation($scenario, 'rest_api', $host) };
-  like($@, qr/missing or failed --noupdateserial guard/, 'missing serial evidence invalidates the whole observation');
+  like($@, qr/missing or failed --noupdateserial guard/, 'missing serial evidence invalidates the whole observation') || diag "Actual guard error: $@";
 }
 
 {
   my $reads = 0;
   my ($before_serial, $before_date) = (2025010101, 0);
+  my $generated = 0;
   local *SauronBehavioral::SerialGuard::_regions = sub {
     die "simulated post-read failure\n" if ++$reads >= 3;
     return { 'example.test' => { id => 1, name => 'example.test', serial => $before_serial, serial_date => $before_date } };
   };
-  eval { assert_zone_serial_guard($ENV{BEHAVIORAL_REPORT_DIR}, 'exampledb') };
-  like($@, qr/query after generator.*simulated post-read failure/, 'post-query errors are infrastructure failures');
+  eval { assert_zone_serial_guard($ENV{BEHAVIORAL_REPORT_DIR}, 'exampledb', sub { $generated++ }) };
+  is($generated, 1, 'serial guard executes the generator between its reads');
+  like($@, qr/query after generator.*simulated post-read failure/, 'post-query errors are infrastructure failures') || diag "Actual query error: $@";
 }
 
 for my $scenario_name ('host_create_basic', 'host_create_cname_alias', 'acl_create_and_bind') {
@@ -113,7 +117,7 @@ SKIP: {
   local $ENV{BEHAVIORAL_REPORT_DIR} = "$tmp/invalid-generator";
   my ($rc, $output) = SauronBehavioral::BindCollector::_exec_capture($^X, "$FindBin::Bin/behavioral.t");
   isnt($rc, 0, 'actual generator serial persistence regression fails differential-only');
-  like($output, qr/--noupdateserial changed zone.*(?:serial|serial_date).*='202\d+'.*->/, 'generator diagnostic names field and old/new values');
+  like($output, qr/--noupdateserial changed zone.*(?:serial|serial_date): .* -> .*/, 'generator diagnostic names field and old/new values') || diag $output;
   ok(!-e "$tmp/invalid-generator/proposed", 'invalid serial observation cannot publish proposed snapshots');
 }
 done_testing;

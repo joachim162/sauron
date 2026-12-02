@@ -58,7 +58,8 @@ sub validate_observation {
   my $b = $obs->{bind};
   my $guard = $b->{serial_guard};
   die "$label: missing or failed --noupdateserial guard\n" unless ref($guard) eq 'HASH'
-    && ($guard->{version} // 0) == 1 && $guard->{ok};
+    && ($guard->{version} // 0) == 1 && $guard->{ok}
+    && ref($guard->{zones}) eq 'HASH' && ref($guard->{after_zones}) eq 'HASH';
   for my $map (qw(zones after_zones)) {
     for my $zone (values %{$guard->{$map}}) {
       die "$label: incomplete serial guard evidence ($map)\n" unless ref($zone) eq 'HASH'

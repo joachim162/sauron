@@ -14,7 +14,9 @@ sub collect_bind_state {
   my $dir = tempdir(CLEANUP => 1);
   local @ENV{qw(SAURON_DB_HOST SAURON_DB_PORT SAURON_DB_NAME SAURON_DB_USER SAURON_DB_PASSWORD)} =
     (@$cfg{qw(db_host db_port)}, $dbname, @$cfg{qw(db_user db_password)});
-  _checked($cfg->{sauron_bin}, '--bind', '--noupdateserial', $server, $dir);
+  my $serial_guard = assert_zone_serial_guard($cfg, $dbname, sub {
+    _checked($cfg->{sauron_bin}, '--bind', '--noupdateserial', $server, $dir);
+  });
   my %files;
   find({ no_chdir => 1, wanted => sub {
     die "Unexpected symlink $_\n" if -l $_;
@@ -54,7 +56,7 @@ sub collect_bind_state {
   }
   return { server => $server, generator_ok => 1, generator_rc => 0, checkconf_ok => 1,
     checkconf_err => '', named_conf => \@conf, files => [sort keys %files], zones => \%zones,
-    other_sha256 => \%other, serial_guard => assert_zone_serial_guard($cfg, $dbname) };
+    other_sha256 => \%other, serial_guard => $serial_guard };
 }
 
 sub _zone {

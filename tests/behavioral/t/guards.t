@@ -5,6 +5,7 @@ use lib "$FindBin::Bin/../lib";
 use Test::More;
 use File::Temp qw(tempdir);
 use JSON::PP;
+use SauronBehavioral::Config qw(load_behavioral_config);
 use SauronBehavioral::Scenarios qw(select_scenarios);
 use SauronBehavioral::BindCollector qw(collect_bind_state);
 use SauronBehavioral::Deviations qw(match_approved_deviation);
@@ -27,7 +28,7 @@ my $bundle = { schema_version => 3, git_rev => 'test', scenarios => {} };
 my ($empty, $diag) = compare_exit($bundle);
 isnt($empty, 0, 'empty coverage cannot pass');
 like($diag, qr/$id.*not present/, 'missing required scenario named in diagnostic');
-my $expected = "$FindBin::Bin/../expected";
+my $expected = load_behavioral_config()->{expected_dir};
 for my $path (qw(legacy rest_api)) {
   open(my $fh, '<:raw', "$expected/$id.$path.json") or die $!;
   local $/;
