@@ -2,6 +2,10 @@
 
 Guidelines for agentic coding agents working on the Sauron codebase.
 
+## Technical communication
+
+Use the `asd-ste100` skill when explaining technical concepts, system behavior, architecture, errors, root causes or troubleshooting procedures in English. Load its instructions before composing the explanation, and respect explicit requests for another language or writing style.
+
 ## Git & Remotes
 
 - **`origin`** — `https://github.com/joachim162/sauron.git` (default, push here). Branches under `origin/` belong to this forked repo and are used to implement the new REST API and frontend.

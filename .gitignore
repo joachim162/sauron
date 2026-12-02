@@ -36,6 +36,7 @@ doc/tables.sgml
 # don't ignore (yourself, github, ...)
 !.gitignore
 !.github/
+!.agents/
 !.dockerignore
 
 # Sauron API
