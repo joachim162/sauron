@@ -73,11 +73,11 @@ for my $field (qw(serial serial_date)) {
   my $reads = 0;
   my ($before_serial, $before_date) = (2025010101, 0);
   local *SauronBehavioral::SerialGuard::_regions = sub {
-    die "wallet unavailable\n" if ++$reads >= 3;
+    die "simulated post-read failure\n" if ++$reads >= 3;
     return { 'example.test' => { id => 1, name => 'example.test', serial => $before_serial, serial_date => $before_date } };
   };
   eval { assert_zone_serial_guard($ENV{BEHAVIORAL_REPORT_DIR}, 'exampledb') };
-  like($@, qr/query after generator.*wallet unavailable/, 'post-query errors are infrastructure failures');
+  like($@, qr/query after generator.*simulated post-read failure/, 'post-query errors are infrastructure failures');
 }
 
 for my $scenario_name ('host_create_basic', 'host_create_cname_alias', 'acl_create_and_bind') {

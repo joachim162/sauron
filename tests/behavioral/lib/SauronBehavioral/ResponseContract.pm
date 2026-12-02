@@ -18,7 +18,7 @@ sub validate_rest_response {
   return _die($label, '204 response must be empty') if $status == 204 && %$r;
   return 1 if $status == 204;
   _require($label, $r, 'id');
-  if ($op eq 'host.create' || $op eq 'host.update') { _host($obs->{db}, $label, $params, $r) }
+  if ($op eq 'host.create' || $op eq 'host.update') { _host($obs->{db}, $label, $op, $params, $r) }
   elsif ($op eq 'zone.create' || $op eq 'zone.update') { _zone($label, $params, $r, $op) }
   elsif ($op eq 'net.create') { _net($label, $params, $r) }
   elsif ($op eq 'acl.create') { _acl($label, $params, $r) }
@@ -27,7 +27,7 @@ sub validate_rest_response {
 }
 
 sub _host {
-  my ($db, $label, $p, $r) = @_;
+  my ($db, $label, $op, $p, $r) = @_;
   _require($label, $r, qw(domain fqdn zone_id server_id server type ttl grp host_group ether info comment alias cname_txt ips));
   _same($label, 'response.domain', $p->{hostname}, $r->{domain});
   _same($label, 'response.type', $p->{type} // 'host', $r->{type});
@@ -44,6 +44,7 @@ sub _host {
   }
   for my $field (qw(ttl ether info comment cname_txt)) {
     if (exists $p->{$field}) { _same($label, "response.$field", $p->{$field}, $r->{$field}) }
+    elsif ($field eq 'ttl' && $op eq 'host.create') { _same($label, 'response.ttl', undef, $r->{ttl}) }
     elsif ($host) { _same($label, "response.$field", $host->{$field}, $r->{$field}) }
   }
   my $expected = $p->{ips};

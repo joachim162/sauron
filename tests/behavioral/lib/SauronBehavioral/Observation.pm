@@ -65,6 +65,11 @@ sub validate_observation {
         && !grep { !exists $zone->{$_} } qw(id name serial serial_date);
     }
   }
+  eval {
+    require SauronBehavioral::SerialGuard;
+    SauronBehavioral::SerialGuard::assert_serials_unchanged($guard->{zones}, $guard->{after_zones});
+    1
+  } or die "$label: invalid serial guard: $@";
   for ('example.test','10.10.in-addr.arpa', @{$sc->{extra_zones} // []}) {
     for my $field (qw(id serial serial_date)) {
       die "$label: missing serial guard for $_.$field\n"
