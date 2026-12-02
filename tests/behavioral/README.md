@@ -7,7 +7,7 @@ candidate. `Sauron::BackEnd` is not reimplemented by the harness.
 
 Research, rationale, verified results, discovered inconsistencies, and known
 limitations are documented in [../../docs/behavioral-regression-research.md](../../docs/behavioral-regression-research.md).
-See the [review remediation and mutation results](../../docs/behavioral-regression-remediation.md) for the format-2 baseline and its verification. The architecture decision is recorded in **ADR 0014**.
+See the [review remediation and mutation results](../../docs/behavioral-regression-remediation.md) and the [follow-up response/serial remediation](../../docs/behavioral-regression-followup-fixes.md) for the baseline and verification. The architecture decision is recorded in **ADR 0014**.
 
 ## What is executed
 
