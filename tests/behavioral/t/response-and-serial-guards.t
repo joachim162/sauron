@@ -10,6 +10,7 @@ use SauronBehavioral::Config qw(load_behavioral_config);
 use SauronBehavioral::BindCollector;
 use SauronBehavioral::SerialGuard qw(assert_serials_unchanged assert_zone_serial_guard);
 use SauronBehavioral::Observation qw(validate_observation);
+use SauronBehavioral::ResponseContract qw(validate_rest_response);
 use SauronBehavioral::Scenarios qw(select_scenarios);
 
 my $tmp = tempdir(CLEANUP => 1);
@@ -21,6 +22,39 @@ sub load_observation {
   open(my $fh, '<:raw', "$expected_dir/$id.$path.json") or die $!;
   local $/;
   return decode_json(<$fh>);
+}
+
+sub response_mutation_fails {
+  my ($id, $step, $name, $mutate, $pattern) = @_;
+  my ($sc) = @{select_scenarios($id)};
+  my $obs = load_observation($id, 'rest_api');
+  $mutate->($obs->{steps}[$step]{response}, $obs->{db});
+  eval { validate_observation($sc, 'rest_api', $obs) };
+  like($@, $pattern, "$id step " . ($step + 1) . ": $name");
+}
+
+sub missing_response_field {
+  my ($id, $step, $field) = @_;
+  response_mutation_fails(
+    $id, $step, "missing response.$field",
+    sub { delete $_[0]{$field} },
+    qr/missing response\.\Q$field\E/,
+  );
+}
+
+sub response_contract_failure {
+  my ($id, $step, $status, $name, $mutate, $pattern) = @_;
+  my ($sc) = @{select_scenarios($id)};
+  my $obs = load_observation($id, 'rest_api');
+  $mutate->($obs->{steps}[$step]{response}, $obs->{db});
+  eval {
+    validate_rest_response(
+      "$id direct", $sc->{steps}[$step]{op},
+      $sc->{steps}[$step]{params} // {}, $obs->{steps}[$step],
+      $obs, $status,
+    );
+  };
+  like($@, $pattern, "$id step " . ($step + 1) . ": $name");
 }
 
 my $host = load_observation('host_create_basic', 'rest_api');
@@ -53,6 +87,186 @@ for my $probe (
   eval { validate_observation($sc, 'rest_api', $obs) };
   like($@, qr/$field/, "$id mutation without DB or BIND changes fails on $field");
 }
+
+for my $field (qw(
+  domain fqdn zone_id server_id server type ttl grp host_group ether info
+  comment alias cname_txt ips
+)) {
+  missing_response_field('host_create_basic', 0, $field);
+}
+
+response_mutation_fails('host_create_basic', 0, 'wrong domain',
+  sub { $_[0]{domain} = 'wrong' }, qr/response\.domain/);
+response_mutation_fails('host_create_basic', 0, 'wrong fqdn',
+  sub { $_[0]{fqdn} = 'wrong.example.test' }, qr/response\.fqdn/);
+response_mutation_fails('host_create_basic', 0, 'wrong server',
+  sub { $_[0]{server} = 'wrong-server' }, qr/response\.server/);
+response_mutation_fails('host_create_basic', 0, 'wrong type',
+  sub { $_[0]{type} = 'alias' }, qr/response\.type/);
+response_mutation_fails('host_create_basic', 0, 'wrong group id',
+  sub { $_[0]{grp} = 123 }, qr/response\.grp/);
+response_mutation_fails('host_create_basic', 0, 'wrong group name',
+  sub { $_[0]{host_group} = 'wrong-group' }, qr/response\.host_group/);
+response_mutation_fails('host_create_basic', 0, 'unexpected create TTL',
+  sub { $_[0]{ttl} = 123 }, qr/response\.ttl/);
+response_mutation_fails('host_create_basic', 0, 'wrong ether',
+  sub { $_[0]{ether} = 'DEADBEEF0000' }, qr/response\.ether/);
+response_mutation_fails('host_create_basic', 0, 'wrong info',
+  sub { $_[0]{info} = 'wrong info' }, qr/response\.info/);
+response_mutation_fails('host_create_basic', 0, 'unexpected comment',
+  sub { $_[0]{comment} = 'wrong comment' }, qr/response\.comment/);
+response_mutation_fails('host_create_basic', 0, 'unexpected cname text',
+  sub { $_[0]{cname_txt} = 'wrong.example.test.' }, qr/response\.cname_txt/);
+response_mutation_fails('host_create_basic', 0, 'wrong IP',
+  sub { $_[0]{ips}[0]{ip} = '10.10.1.51' }, qr/response\.ips\[0\]\.ip/);
+response_mutation_fails('host_create_basic', 0, 'wrong forward flag',
+  sub { $_[0]{ips}[0]{forward} = JSON::PP::false }, qr/response\.ips\[0\]\.forward/);
+response_mutation_fails('host_create_basic', 0, 'unexpected success errors',
+  sub { $_[0]{errors} = [] }, qr/response\.errors must be absent/);
+response_mutation_fails('host_create_basic', 0, 'missing id',
+  sub { delete $_[0]{id} }, qr/missing response fields/);
+
+response_mutation_fails('host_update_ttl_and_ip', 0, 'wrong updated TTL',
+  sub { $_[0]{ttl} = 601 }, qr/response\.ttl/);
+response_mutation_fails('host_update_ttl_and_ip', 0, 'wrong updated info',
+  sub { $_[0]{info} = 'wrong info' }, qr/response\.info/);
+response_mutation_fails('host_update_ttl_and_ip', 0, 'missing updated IP',
+  sub { $_[0]{ips} = [] }, qr/response\.ips.*expected 1 entries, got 0/);
+
+response_mutation_fails('host_create_txt_record', 0, 'wrong type',
+  sub { $_[0]{type} = 'host' }, qr/response\.type/);
+response_mutation_fails('host_create_txt_record', 0, 'wrong TXT value',
+  sub { $_[0]{txt_l}[0]{txt} = 'v=spf1 -all' }, qr/response\.txt_l\[0\]\.txt/);
+response_mutation_fails('host_create_txt_record', 0, 'wrong TXT comment',
+  sub { $_[0]{txt_l}[0]{comment} = 'wrong comment' }, qr/response\.txt_l\[0\]\.comment/);
+response_mutation_fails('host_create_txt_record', 0, 'wrong TXT count',
+  sub { $_[0]{txt_l} = [] }, qr/response\.txt_l count mismatch/);
+response_mutation_fails('host_create_txt_record', 0, 'wrong cname text',
+  sub { $_[0]{cname_txt} = 'wrong.example.test.' }, qr/response\.cname_txt/);
+
+response_mutation_fails('host_create_auto_ip', 0, 'address outside subnet',
+  sub {
+    my ($r, $db) = @_;
+    my ($entry) = grep { $_->{host} == $r->{id} } @{$db->{a_entries}};
+    $r->{ips}[0]{ip} = '192.0.2.1';
+    $entry->{ip} = '192.0.2.1';
+  },
+  qr/response\.ips allocated 192\.0\.2\.1 outside 10\.10\.1\.0\/24/);
+response_mutation_fails('host_create_auto_ip', 0, 'address outside seeded range',
+  sub {
+    my ($r, $db) = @_;
+    my ($entry) = grep { $_->{host} == $r->{id} } @{$db->{a_entries}};
+    $r->{ips}[0]{ip} = '10.10.1.99';
+    $entry->{ip} = '10.10.1.99';
+  },
+  qr/response\.ips 10\.10\.1\.99 outside seeded range/);
+
+response_mutation_fails('host_delete', 0, 'nonempty 204 response',
+  sub { $_[0]{unexpected} = 1 }, qr/204 response must be empty/);
+response_contract_failure('host_create_duplicate_conflict', 0, 409,
+  'empty rejection details', sub { $_[0]{errors} = [] },
+  qr/missing rejection details in response\.errors/);
+
+for my $field (qw(name type reversenet reverse dummy server_id serial serial_date)) {
+  missing_response_field('zone_create_master_and_reverse_workflow', 0, $field);
+}
+missing_response_field('zone_create_master_and_reverse_workflow', 1, 'ttl');
+missing_response_field('zone_create_catalog_rfc9432', 0, 'ttl');
+missing_response_field('zone_create_catalog_rfc9432', 0, 'minimum');
+
+response_mutation_fails('zone_create_master_and_reverse_workflow', 0, 'wrong zone name',
+  sub { $_[0]{name} = 'wrong.example.test' }, qr/response\.name/);
+response_mutation_fails('zone_create_master_and_reverse_workflow', 0, 'wrong zone type',
+  sub { $_[0]{type} = 'S' }, qr/response\.type/);
+response_mutation_fails('zone_create_master_and_reverse_workflow', 0, 'unexpected reverse network',
+  sub { $_[0]{reversenet} = '10.20.0.0/16' }, qr/response\.reversenet/);
+response_mutation_fails('zone_create_master_and_reverse_workflow', 0, 'wrong reverse flag',
+  sub { $_[0]{reverse} = JSON::PP::true }, qr/response\.reverse/);
+response_mutation_fails('zone_create_master_and_reverse_workflow', 1, 'wrong updated name',
+  sub { $_[0]{name} = 'wrong.example.test' }, qr/response\.name/);
+response_mutation_fails('zone_create_master_and_reverse_workflow', 1, 'wrong updated type',
+  sub { $_[0]{type} = 'S' }, qr/response\.type/);
+response_mutation_fails('zone_create_master_and_reverse_workflow', 1, 'wrong updated TTL',
+  sub { $_[0]{ttl} = 1801 }, qr/response\.ttl/);
+response_mutation_fails('zone_create_master_and_reverse_workflow', 2, 'wrong reverse name',
+  sub { $_[0]{name} = 'wrong.in-addr.arpa' }, qr/response\.name/);
+response_mutation_fails('zone_create_master_and_reverse_workflow', 2, 'wrong reverse network',
+  sub { $_[0]{reversenet} = '10.30.0.0/16' }, qr/response\.reversenet/);
+response_mutation_fails('zone_create_master_and_reverse_workflow', 2, 'missing reverse flag',
+  sub { $_[0]{reverse} = JSON::PP::false }, qr/response\.reverse/);
+response_mutation_fails('zone_create_catalog_rfc9432', 0, 'wrong catalog name',
+  sub { $_[0]{name} = 'wrong.example.test' }, qr/response\.name/);
+response_mutation_fails('zone_create_catalog_rfc9432', 0, 'wrong catalog type',
+  sub { $_[0]{type} = 'M' }, qr/response\.type/);
+response_mutation_fails('zone_create_catalog_rfc9432', 0, 'nonzero catalog TTL',
+  sub { $_[0]{ttl} = 1 }, qr/response\.ttl/);
+response_mutation_fails('zone_create_catalog_rfc9432', 0, 'nonzero catalog minimum',
+  sub { $_[0]{minimum} = 1 }, qr/response\.minimum/);
+
+for my $field (qw(
+  netname name net comment subnet dummy no_dhcp vlan vlan_name
+  range_start range_end alevel
+)) {
+  missing_response_field('net_create_subnet', 0, $field);
+}
+response_mutation_fails('net_create_subnet', 0, 'wrong netname',
+  sub { $_[0]{netname} = 'wrong-net' }, qr/response\.netname/);
+response_mutation_fails('net_create_subnet', 0, 'wrong network name',
+  sub { $_[0]{name} = 'Wrong network' }, qr/response\.name/);
+response_mutation_fails('net_create_subnet', 0, 'wrong network CIDR',
+  sub { $_[0]{net} = '10.10.20.0/25' }, qr/response\.net/);
+response_mutation_fails('net_create_subnet', 0, 'wrong network comment',
+  sub { $_[0]{comment} = 'wrong comment' }, qr/response\.comment/);
+response_mutation_fails('net_create_subnet', 0, 'wrong subnet flag',
+  sub { $_[0]{subnet} = JSON::PP::false }, qr/response\.subnet/);
+response_mutation_fails('net_create_subnet', 0, 'wrong dummy flag',
+  sub { $_[0]{dummy} = JSON::PP::true }, qr/response\.dummy/);
+response_mutation_fails('net_create_subnet', 0, 'wrong no-DHCP flag',
+  sub { $_[0]{no_dhcp} = JSON::PP::true }, qr/response\.no_dhcp/);
+response_mutation_fails('net_create_subnet', 0, 'wrong VLAN',
+  sub { $_[0]{vlan} = 1 }, qr/response\.vlan/);
+response_mutation_fails('net_create_subnet', 0, 'wrong VLAN name',
+  sub { $_[0]{vlan_name} = 'vlan-main' }, qr/response\.vlan_name/);
+response_mutation_fails('net_create_subnet', 0, 'wrong range start',
+  sub { $_[0]{range_start} = '10.10.20.2' }, qr/response\.range_start/);
+response_mutation_fails('net_create_subnet', 0, 'wrong range end',
+  sub { $_[0]{range_end} = '10.10.20.253' }, qr/response\.range_end/);
+response_mutation_fails('net_create_subnet', 0, 'wrong alevel',
+  sub { $_[0]{alevel} = 1 }, qr/response\.alevel/);
+
+for my $field (qw(name comment acl ref_count server_id)) {
+  missing_response_field('acl_create_and_bind', 0, $field);
+}
+response_mutation_fails('acl_create_and_bind', 0, 'wrong ACL name',
+  sub { $_[0]{name} = 'wrong_acl' }, qr/response\.name/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong ACL comment',
+  sub { $_[0]{comment} = 'wrong comment' }, qr/response\.comment/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong reference count',
+  sub { $_[0]{ref_count} = 1 }, qr/response\.ref_count/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong first mode',
+  sub { $_[0]{acl}[0]{mode} = 1 }, qr/response\.acl\[0\]\.mode/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong first IP',
+  sub { $_[0]{acl}[0]{ip} = '192.0.2.0/24' }, qr/response\.acl\[0\]\.ip/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong first nested ACL',
+  sub { $_[0]{acl}[0]{acl} = 5 }, qr/response\.acl\[0\]\.acl/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong first tkey',
+  sub { $_[0]{acl}[0]{tkey} = 0 }, qr/response\.acl\[0\]\.tkey/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong first operator',
+  sub { $_[0]{acl}[0]{op} = 1 }, qr/response\.acl\[0\]\.op/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong first comment',
+  sub { $_[0]{acl}[0]{comment} = 'wrong' }, qr/response\.acl\[0\]\.comment/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong nested mode',
+  sub { $_[0]{acl}[2]{mode} = 0 }, qr/response\.acl\[2\]\.mode/);
+response_mutation_fails('acl_create_and_bind', 0, 'unexpected nested IP',
+  sub { $_[0]{acl}[2]{ip} = '192.0.2.1' }, qr/response\.acl\[2\]\.ip/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong nested ACL',
+  sub { $_[0]{acl}[2]{acl} = 4 }, qr/response\.acl\[2\]\.acl/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong nested tkey',
+  sub { $_[0]{acl}[2]{tkey} = 0 }, qr/response\.acl\[2\]\.tkey/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong nested operator',
+  sub { $_[0]{acl}[2]{op} = 1 }, qr/response\.acl\[2\]\.op/);
+response_mutation_fails('acl_create_and_bind', 0, 'wrong nested comment',
+  sub { $_[0]{acl}[2]{comment} = 'wrong' }, qr/response\.acl\[2\]\.comment/);
 
 my $guard = $host->{bind}{serial_guard};
 ok(assert_serials_unchanged($guard->{zones}, $guard->{after_zones}), 'serial guard positive control');
