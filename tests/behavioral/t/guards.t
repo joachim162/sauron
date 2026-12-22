@@ -81,7 +81,7 @@ my $legacy = $bundle->{scenarios}{$id}{legacy};
 eval { select_scenarios("$id,nonexistent") };
 like($@, qr/nonexistent/, 'a partially matching selector fails');
 eval { collect_bind_state({ %{load_behavioral_config()}, sauron_bin => '/bin/true' }, 'sauron_api', 'test-srv') };
-like($@, qr/Missing generated named.conf/, 'successful generator without config is invalid') || diag "Actual empty-output error: $@";
+like($@, qr/Missing generated named.conf/, 'successful generator without output is invalid');
 my ($rc) = SauronBehavioral::BindCollector::_exec_capture($^X, '-e', 'kill 15, $$');
 isnt($rc, 0, 'terminated child did not succeed');
 ok(!match_approved_deviation('vlan_delete_cleanup_deviation', {

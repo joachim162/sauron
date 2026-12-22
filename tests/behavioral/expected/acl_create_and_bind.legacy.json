@@ -71,14 +71,12 @@
       "serial_guard" : {
          "after_zones" : {
             "10.10.in-addr.arpa" : {
-               "delay" : "",
                "id" : 2,
                "name" : "10.10.in-addr.arpa",
                "serial" : "2025010101",
                "serial_date" : 1700000000
             },
             "example.test" : {
-               "delay" : "",
                "id" : 1,
                "name" : "example.test",
                "serial" : "2025010101",
@@ -89,14 +87,12 @@
          "version" : 1,
          "zones" : {
             "10.10.in-addr.arpa" : {
-               "delay" : "",
                "id" : 2,
                "name" : "10.10.in-addr.arpa",
                "serial" : "2025010101",
                "serial_date" : 1700000000
             },
             "example.test" : {
-               "delay" : "",
                "id" : 1,
                "name" : "example.test",
                "serial" : "2025010101",

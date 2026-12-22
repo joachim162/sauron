@@ -6,7 +6,6 @@ our @EXPORT_OK = qw(validate_observation required_columns);
 use JSON::PP;
 use File::Basename qw(dirname);
 use SauronBehavioral::ResponseContract qw(validate_rest_response);
-use SauronBehavioral::Normalizer qw(normalize_serial);
 my $columns;
 sub required_columns {
   return $columns if $columns;

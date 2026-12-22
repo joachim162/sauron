@@ -5,7 +5,6 @@ use Exporter 'import';
 our @EXPORT_OK = qw(assert_zone_serial_guard assert_serials_unchanged);
 use JSON::PP ();
 use SauronBehavioral::DB qw(connect_db);
-use Time::HiRes qw(sleep);
 
 sub assert_zone_serial_guard {
   my ($cfg, $db, $generate, $reader) = @_;
@@ -14,7 +13,6 @@ sub assert_zone_serial_guard {
   my $before = eval { $reader->($cfg, $db) };
   die "Serial guard query before generator failed (db=$db): $@" if $@;
   eval { $generate->(); 1 } or die "Serial guard generator invocation failed (db=$db): $@";
-  sleep 1;
   my $after = eval { $reader->($cfg, $db) };
   die "Serial guard query after generator failed (db=$db): $@" if $@;
   assert_serials_unchanged($before, $after);
@@ -41,17 +39,17 @@ sub assert_serials_unchanged {
 }
 
 sub _regions {
-  my ($cfg, $db, $delay_sql) = @_;
+  my ($cfg, $db) = @_;
   my $dbh = connect_db($cfg, $db);
   my $sql = 'SELECT id,name,serial,serial_date FROM zones ORDER BY name';
-  $sql = "SELECT pg_sleep(0.5) AS delay, q.* FROM ($sql) q" if $delay_sql;
   my $rows = $dbh->selectall_arrayref($sql, { Slice => {} });
   $dbh->disconnect;
   die "Serial guard returned no zones\n" unless ref($rows) eq 'ARRAY' && @$rows;
   my %map;
   for my $row (@$rows) {
     for (qw(id name serial serial_date)) { die "Serial guard omitted '$_' for " . ($row->{name} // '<unknown>') . "\n" unless exists $row->{$_} }
-    die "Duplicate zone name $row->{name}\n" if $map{$row->{name}};
+    die "Serial guard returned an empty zone name\n" unless defined $row->{name} && $row->{name} ne '';
+    die "Duplicate zone name $row->{name}\n" if exists $map{$row->{name}};
     $map{$row->{name}} = $row;
   }
   return \%map;

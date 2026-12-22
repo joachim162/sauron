@@ -108,11 +108,16 @@ contains even one unknown ID fails. Cross-revision comparisons require both path
 
 | Mode | What it detects | Trigger |
 |---|---|---|
-| `legacy_vs_rest_api` | Unexpected path-specific differences in operation outcomes, DB state, and generated BIND data | Push and pull request |
+| `legacy_vs_rest_api` | Path-specific differences in semantic operation outcomes, the declared REST response contract, DB state, and generated BIND data | Push and pull request |
 | `golden_master` | Behavior changed against approved per-path snapshots, including shared logic changed in both paths simultaneously | Push and pull request |
 | `cross_revision` | Behavior changed between exact Git revisions, with the same harness on both | Pull request, or manually with `reference_revision` |
 
 `legacy_vs_rest_api` and `golden_master` run with `BEHAVIORAL_MODE=all`.
+Parity-only mode does not compare complete REST response bodies against saved
+historical responses. It validates the operation-specific response contract,
+then compares semantic outcomes, DB state, and BIND output. Use golden or
+cross-revision mode when a claim requires full historical response equality.
+Normal CI runs `all`, so both response comparisons are active.
 Non-zero TAP/JSON status fails the job. Pull requests compare the PR base SHA
 against the candidate revision prepared by `actions/checkout`.
 
@@ -191,7 +196,7 @@ in `lib/SauronBehavioral/DB.pm`:
 
 Empty tables are retained. The required columns of the base schema are in `fixtures/columns.json`. Static data (`settings`, `root_servers`, `ether_info`, `hinfo_templates`, `leases`, `news`) must also be unchanged from the seeded state on each path. This is not a sequence, schema type, index, or migration test.
 
-Before and after each generator invocation, `SerialGuard.pm` reads and compares only zone IDs, `zones.serial` and `zones.serial_date`. Both reads must succeed, and NULL-safe equality is required because `--noupdateserial` computes but must not persist serial changes. The application DB snapshot remains before generation; other generator maintenance effects are not governed by this check. The guard evidence is included under `bind.serial_guard`, and observation admission revalidates its per-zone invariants.
+Before and after each generator invocation, `SerialGuard.pm` reads and compares only zone IDs, `zones.serial` and `zones.serial_date`. Both reads must succeed, and NULL-safe equality is required because `--noupdateserial` computes but must not persist serial changes. The application DB snapshot remains before generation; other generator maintenance effects are not governed by this check. The guard evidence is included under `bind.serial_guard`, and observation admission revalidates its per-zone invariants. These raw guard values are not timestamp- or serial-normalized; this preserves evidence of changes that a normalized comparison could hide.
 
 `history` is **included**, which is how audit differences were discovered; it
 is not silently excluded as "irrelevant stuff".

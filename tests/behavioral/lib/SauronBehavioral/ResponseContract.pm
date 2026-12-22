@@ -105,13 +105,24 @@ sub _zone {
 sub _net {
   my ($label, $p, $r) = @_;
   _require($label, $r, qw(netname name net comment subnet dummy no_dhcp vlan vlan_name range_start range_end alevel));
-  for ('comment', 'alevel', 'no_dhcp', 'vlan', 'vlan_name', 'range_start', 'range_end') {
-    my $want = $_ eq 'comment' ? '' : $_ eq 'alevel' || $_ eq 'no_dhcp' ? 0 : $_ eq 'vlan' ? -1 : undef;
-    _same($label, "response.$_", $want, $r->{$_})
-      unless ($_ eq 'comment' && exists $p->{comment}) || (/^range_/ && !exists $p->{$_});
+  for my $field (qw(netname name net)) { _same($label, "response.$field", $p->{$field}, $r->{$field}) }
+  my %defaults = (
+    comment   => '',
+    alevel    => 0,
+    no_dhcp   => 0,
+    vlan      => -1,
+    vlan_name => undef,
+  );
+  for my $field (qw(comment alevel no_dhcp vlan vlan_name)) {
+    my $want = exists $p->{$field} ? $p->{$field} : $defaults{$field};
+    _same($label, "response.$field", $want, $r->{$field});
   }
-  for my $field (qw(netname name net comment)) { _same($label, "response.$field", $p->{$field}, $r->{$field}) }
-  if (!exists $p->{range_start} && !exists $p->{range_end}) {
+  if (exists $p->{range_start} || exists $p->{range_end}) {
+    for my $field (qw(range_start range_end)) {
+      next unless exists $p->{$field};
+      _same($label, "response.$field", $p->{$field}, $r->{$field});
+    }
+  } else {
     my $mask = Net::Netmask->new2($p->{net}) or _die($label, "invalid CIDR $p->{net}");
     my $base = _ipv4_number($mask->base);
     _same($label, 'response.range_start', _ipv4_address($base + 1), $r->{range_start});
@@ -164,10 +175,21 @@ sub _require {
 sub _same {
   my ($label, $field, $expected, $actual) = @_;
   my $same;
-  if (JSON::PP::is_bool($actual) || JSON::PP::is_bool($expected)) { $same = !!$actual == !!$expected }
+  if (JSON::PP::is_bool($actual) || JSON::PP::is_bool($expected)) {
+    $same = _boolean_compatible($actual)
+      && _boolean_compatible($expected)
+      && (!!$actual == !!$expected);
+  }
   elsif (!defined $actual || !defined $expected) { $same = !defined $actual && !defined $expected }
   else { $same = "$actual" eq "$expected" }
   _die($label, "$field: expected " . _show($expected) . ', got ' . _show($actual)) unless $same;
+}
+
+sub _boolean_compatible {
+  my ($value) = @_;
+  return 1 if JSON::PP::is_bool($value);
+  return 0 if !defined $value || ref $value;
+  return $value =~ /^[01]\z/;
 }
 sub _show { return defined $_[0] ? "'$_[0]'" : 'NULL' }
 sub _die { die $_[0] . ': ' . $_[1] . "\n" }

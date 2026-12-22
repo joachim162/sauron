@@ -86,7 +86,6 @@ sub execute_step {
     'host.create'  => \&_op_host_create,
     'host.update'  => \&_op_host_update,
     'host.delete'  => \&_op_host_delete,
-    'host.disable' => \&_op_host_disable,
     'zone.create'  => \&_op_zone_create,
     'zone.update'  => \&_op_zone_update,
     'net.create'   => \&_op_net_create,
@@ -301,31 +300,6 @@ sub _op_host_delete {
   return $self->_post_and_classify($form, qr/Host record successfully deleted/i);
 }
 
-sub _op_host_disable {
-  my ($self, $p) = @_;
-  my $server = $p->{server} || $self->{cfg}{default_server};
-  my $zone   = $p->{zone}   || $self->{cfg}{default_zone};
-  $self->_ensure_zone($server, $zone);
-
-  my $hid = $self->_lookup_host_id($server, $zone, $p->{hostname});
-  unless (defined $hid) {
-    return {
-      supported => 1,
-      ok        => 0,
-      outcome   => 'rejected',
-      errors    => ["Host '$p->{hostname}' not found"],
-    };
-  }
-
-  my $u = Mojo::URL->new($self->{cfg}{legacy_url})->query(
-    menu => 'hosts',
-    sub  => 'Disable',
-    h_id => $hid,
-  );
-  my $tx = $self->{ua}->get($u);
-  return _classify_response($tx->result, qr/Host disabled/i);
-}
-
 sub _op_zone_create {
   my ($self, $p) = @_;
   my $server = $p->{server} || $self->{cfg}{default_server};
@@ -459,7 +433,7 @@ sub _op_acl_delete {
     sub         => 'Delete',
     acl_id      => $acl_id,
     acl_confirm => 'Delete',
-    acl_new     => defined $p->{reassign_to} ? $p->{reassign_to} : -1,
+    acl_new     => -1,
   };
   return $self->_post_and_classify($form, qr/ACL successfully removed/i);
 }

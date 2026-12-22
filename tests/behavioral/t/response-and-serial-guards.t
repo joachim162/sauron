@@ -6,10 +6,12 @@ use Test::More;
 use File::Temp qw(tempdir);
 use JSON::PP;
 use Net::Netmask;
+use POSIX qw(strftime);
 use SauronBehavioral::Config qw(load_behavioral_config);
 use SauronBehavioral::BindCollector;
 use SauronBehavioral::SerialGuard qw(assert_serials_unchanged assert_zone_serial_guard);
 use SauronBehavioral::Observation qw(validate_observation);
+use SauronBehavioral::Normalizer qw(normalize_observation);
 use SauronBehavioral::ResponseContract qw(validate_rest_response);
 use SauronBehavioral::Scenarios qw(select_scenarios);
 
@@ -67,7 +69,7 @@ like($@, qr/response\.ips.*expected 1 entries, got 0/, 'empty response IP list f
 $host = load_observation('host_create_basic', 'rest_api');
 $host->{steps}[0]{response}{ips}[0]{reverse} = JSON::PP::false;
 eval { validate_observation($scenario, 'rest_api', clone($host)) };
-like($@, qr/response\.ips\[0\]\.reverse/, 'changed reverse flag fails admission') || diag "Actual response error: $@";
+like($@, qr/response\.ips\[0\]\.reverse/, 'changed reverse flag fails admission');
 
 my $auto = load_observation('host_create_auto_ip', 'rest_api');
 my ($auto_scenario) = @{select_scenarios('host_create_auto_ip')};
@@ -121,6 +123,12 @@ response_mutation_fails('host_create_basic', 0, 'wrong IP',
   sub { $_[0]{ips}[0]{ip} = '10.10.1.51' }, qr/response\.ips\[0\]\.ip/);
 response_mutation_fails('host_create_basic', 0, 'wrong forward flag',
   sub { $_[0]{ips}[0]{forward} = JSON::PP::false }, qr/response\.ips\[0\]\.forward/);
+response_mutation_fails('host_create_basic', 0, 'Boolean false for null group',
+  sub { $_[0]{host_group} = JSON::PP::false }, qr/response\.host_group/);
+response_mutation_fails('host_create_basic', 0, 'Boolean true for text info',
+  sub { $_[0]{info} = JSON::PP::true }, qr/response\.info/);
+response_mutation_fails('net_create_subnet', 0, 'Boolean true for text comment',
+  sub { $_[0]{comment} = JSON::PP::true }, qr/response\.comment/);
 response_mutation_fails('host_create_basic', 0, 'unexpected success errors',
   sub { $_[0]{errors} = [] }, qr/response\.errors must be absent/);
 response_mutation_fails('host_create_basic', 0, 'missing id',
@@ -268,6 +276,117 @@ response_mutation_fails('acl_create_and_bind', 0, 'wrong nested operator',
 response_mutation_fails('acl_create_and_bind', 0, 'wrong nested comment',
   sub { $_[0]{acl}[2]{comment} = 'wrong' }, qr/response\.acl\[2\]\.comment/);
 
+my ($net_sc) = @{select_scenarios('net_create_subnet')};
+my $net_obs = load_observation('net_create_subnet', 'rest_api');
+my $net_params = clone($net_sc->{steps}[0]{params});
+$net_params->{range_start} = '10.10.20.20';
+$net_params->{range_end} = '10.10.20.30';
+my $net_response = clone($net_obs->{steps}[0]{response});
+$net_response->{range_start} = '10.10.20.20';
+$net_response->{range_end} = '10.10.20.30';
+eval {
+  validate_rest_response('explicit ranges', 'net.create', $net_params,
+    { response => $net_response }, $net_obs, 201);
+};
+is($@, '', 'explicit network ranges pass when returned unchanged');
+$net_response->{range_end} = '10.10.20.31';
+eval {
+  validate_rest_response('explicit ranges', 'net.create', $net_params,
+    { response => $net_response }, $net_obs, 201);
+};
+like($@, qr/response\.range_end/, 'changed explicit range end fails');
+
+my $net_defaults_params = clone($net_sc->{steps}[0]{params});
+$net_defaults_params->{vlan} = 1;
+$net_defaults_params->{vlan_name} = 'Main VLAN';
+$net_defaults_params->{alevel} = 2;
+$net_defaults_params->{no_dhcp} = JSON::PP::true;
+my $net_defaults_response = clone($net_obs->{steps}[0]{response});
+$net_defaults_response->{vlan} = 1;
+$net_defaults_response->{vlan_name} = 'Main VLAN';
+$net_defaults_response->{alevel} = 2;
+$net_defaults_response->{no_dhcp} = JSON::PP::true;
+eval {
+  validate_rest_response('network defaults', 'net.create', $net_defaults_params,
+    { response => $net_defaults_response }, $net_obs, 201);
+};
+is($@, '', 'explicit network fields override contract defaults');
+$net_defaults_response->{alevel} = 3;
+eval {
+  validate_rest_response('network defaults', 'net.create', $net_defaults_params,
+    { response => $net_defaults_response }, $net_obs, 201);
+};
+like($@, qr/response\.alevel/, 'changed explicit alevel fails');
+
+my $net_no_comment_params = clone($net_sc->{steps}[0]{params});
+delete $net_no_comment_params->{comment};
+my $net_no_comment_response = clone($net_obs->{steps}[0]{response});
+$net_no_comment_response->{comment} = '';
+eval {
+  validate_rest_response('network empty comment', 'net.create', $net_no_comment_params,
+    { response => $net_no_comment_response }, $net_obs, 201);
+};
+is($@, '', 'omitted network comment accepts the empty-string default');
+
+my ($grp_sc) = @{select_scenarios('host_create_basic')};
+my $grp_obs = load_observation('host_create_basic', 'rest_api');
+my $grp_params = clone($grp_sc->{steps}[0]{params});
+$grp_params->{grp} = 1;
+my $grp_response = clone($grp_obs->{steps}[0]{response});
+$grp_response->{grp} = 1;
+$grp_response->{host_group} = 'web-servers';
+eval {
+  validate_rest_response('host group', 'host.create', $grp_params,
+    { response => $grp_response }, $grp_obs, 201);
+};
+is($@, '', 'positive host group reference uses the fixture group name');
+$grp_response->{host_group} = 'wrong-group';
+eval {
+  validate_rest_response('host group', 'host.create', $grp_params,
+    { response => $grp_response }, $grp_obs, 201);
+};
+like($@, qr/response\.host_group/, 'wrong host group name fails');
+
+my ($zone_sc) = @{select_scenarios('zone_create_master_and_reverse_workflow')};
+my $zone_obs = load_observation('zone_create_master_and_reverse_workflow', 'rest_api');
+my $zone_params = clone($zone_sc->{steps}[0]{params});
+$zone_params->{ttl} = 1200;
+my $zone_response = clone($zone_obs->{steps}[0]{response});
+$zone_response->{ttl} = 1200;
+eval {
+  validate_rest_response('zone create TTL', 'zone.create', $zone_params,
+    { response => $zone_response }, $zone_obs, 201);
+};
+is($@, '', 'zone create with explicit TTL passes');
+$zone_response->{ttl} = 1201;
+eval {
+  validate_rest_response('zone create TTL', 'zone.create', $zone_params,
+    { response => $zone_response }, $zone_obs, 201);
+};
+like($@, qr/response\.ttl/, 'changed explicit zone TTL fails');
+
+my ($acl_sc) = @{select_scenarios('acl_create_and_bind')};
+my $acl_obs = load_observation('acl_create_and_bind', 'rest_api');
+my $acl_params = clone($acl_sc->{steps}[0]{params});
+$acl_params->{acl}[2]{mode} = 2;
+$acl_params->{acl}[2]{tkey} = 7;
+my $acl_response = clone($acl_obs->{steps}[0]{response});
+$acl_response->{acl}[2]{mode} = 2;
+$acl_response->{acl}[2]{ip} = undef;
+$acl_response->{acl}[2]{acl} = -1;
+$acl_response->{acl}[2]{tkey} = 7;
+eval {
+  validate_rest_response('ACL tkey member', 'acl.create', $acl_params,
+    { response => $acl_response }, $acl_obs, 201);
+};
+is($@, '', 'TSIG-key ACL member passes with its key reference');
+$acl_response->{acl}[2]{tkey} = 8;
+eval {
+  validate_rest_response('ACL tkey member', 'acl.create', $acl_params,
+    { response => $acl_response }, $acl_obs, 201);
+};
+like($@, qr/response\.acl\[2\]\.tkey/, 'wrong TSIG-key reference fails');
+
 my $guard = $host->{bind}{serial_guard};
 ok(assert_serials_unchanged($guard->{zones}, $guard->{after_zones}), 'serial guard positive control');
 for my $field (qw(serial serial_date)) {
@@ -277,6 +396,28 @@ for my $field (qw(serial serial_date)) {
   like($@, qr/--noupdateserial changed zone 'example.test' \Q$field\E/, "rejects post-generator $field change");
 }
 {
+  my $obs = load_observation('host_create_basic', 'rest_api');
+  my $day = strftime('%Y%m%d', localtime);
+  my ($before_serial, $after_serial) = ("${day}01", "${day}02");
+  $obs->{bind}{serial_guard}{zones}{'example.test'}{serial} = $before_serial;
+  $obs->{bind}{serial_guard}{after_zones}{'example.test'}{serial} = $after_serial;
+  my $normalized = normalize_observation($obs);
+  $normalized->{schema_version} = 3;
+  eval { validate_observation($scenario, 'rest_api', $normalized) };
+  like($@, qr/serial: '\Q$before_serial\E' -> '\Q$after_serial\E'/,
+    'serial evidence is not hidden by auto-serial normalization');
+}
+{
+  my $obs = load_observation('host_create_basic', 'rest_api');
+  $obs->{bind}{serial_guard}{zones}{'example.test'}{serial_date} = 1700000001;
+  $obs->{bind}{serial_guard}{after_zones}{'example.test'}{serial_date} = 1700000002;
+  my $normalized = normalize_observation($obs);
+  $normalized->{schema_version} = 3;
+  eval { validate_observation($scenario, 'rest_api', $normalized) };
+  like($@, qr/serial_date: '1700000001' -> '1700000002'/,
+    'serial_date evidence is not hidden by timestamp normalization');
+}
+{
   my $after = clone($guard->{after_zones});
   delete $after->{'example.test'};
   eval { assert_serials_unchanged($guard->{zones}, $after) };
@@ -284,7 +425,7 @@ for my $field (qw(serial serial_date)) {
   my $incomplete = load_observation('host_create_basic', 'rest_api');
   delete $incomplete->{bind}{serial_guard}{after_zones};
   eval { validate_observation($scenario, 'rest_api', $incomplete) };
-  like($@, qr/(?:missing or failed --noupdateserial guard|invalid serial guard)/, 'missing serial evidence invalidates the whole observation') || diag "Actual guard error: $@";
+  like($@, qr/(?:missing or failed --noupdateserial guard|invalid serial guard)/, 'missing serial evidence invalidates the whole observation');
 }
 
 {
@@ -298,7 +439,7 @@ for my $field (qw(serial serial_date)) {
   eval { assert_zone_serial_guard($ENV{BEHAVIORAL_REPORT_DIR}, 'exampledb', sub { $generated++ }, $read) };
   my $read_error = $@;
   is($generated, 1, 'serial guard executes the generator between its reads');
-  like($read_error, qr/after generator.*(?:simulated post-read failure|failed)/, 'post-query errors are infrastructure failures') || diag "Actual query error: $read_error";
+  like($read_error, qr/after generator.*(?:simulated post-read failure|failed)/, 'post-query errors are infrastructure failures');
 }
 
 for my $scenario_name ('host_create_basic', 'host_create_cname_alias', 'acl_create_and_bind') {
@@ -318,7 +459,7 @@ for my $scenario_name ('host_create_basic', 'host_create_cname_alias', 'acl_crea
 }
 
 SKIP: {
-  skip '--noupdateserial generator mutation requires the real Compose stack', 2 unless -r '/usr/local/sauron/sauron';
+  skip '--noupdateserial generator mutation requires the real Compose stack', 4 unless -r '/usr/local/sauron/sauron';
   open(my $fh, '<:raw', '/usr/local/sauron/sauron') or die $!;
   local $/;
   my $source = <$fh>;
@@ -334,7 +475,7 @@ SKIP: {
   local $ENV{BEHAVIORAL_REPORT_DIR} = "$tmp/invalid-generator";
   my ($rc, $output) = SauronBehavioral::BindCollector::_exec_capture($^X, "$FindBin::Bin/behavioral.t");
   isnt($rc, 0, 'actual generator serial persistence regression fails differential-only');
-  like($output, qr/--noupdateserial changed zone.*(?:serial|serial_date): .* -> .*/, 'generator diagnostic names field and old/new values') || diag $output;
+  like($output, qr/--noupdateserial changed zone.*(?:serial|serial_date): .* -> .*/, 'generator diagnostic names field and old/new values');
   ok(!-e "$tmp/invalid-generator/proposed", 'invalid serial observation cannot publish proposed snapshots');
 }
 done_testing;

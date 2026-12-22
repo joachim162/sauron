@@ -109,17 +109,6 @@ sub normalize_db_snapshot {
   return \%out;
 }
 
-sub _normalize_serial_guard {
-  my ($bind) = @_;
-  for my $map (qw(zones after_zones)) {
-    for my $zone (values %{$bind->{serial_guard}{$map} // {}}) {
-      my ($normalized) = @{normalize_db_snapshot({ zones => [$zone] })->{zones}};
-      $zone->{serial} = normalize_serial($zone->{serial}) if defined $zone->{serial};
-      $zone->{serial_date} = $normalized->{serial_date};
-    }
-  }
-}
-
 my %DYNAMIC_RESPONSE_TIMES = map { $_ => 1 } qw(cdate mdate serial_date rdate cdate_str mdate_str dhcp_date dhcp_date_str);
 
 sub _normalize_response_values {
@@ -151,7 +140,6 @@ sub normalize_responses {
 sub normalize_observation {
   my ($obs) = @_;
   normalize_responses($obs->{steps} // []);
-  _normalize_serial_guard($obs->{bind} // {});
   return {
     steps => $obs->{steps} // [],
     db    => normalize_db_snapshot($obs->{db} // {}),

@@ -3,7 +3,6 @@ use strict;
 use warnings;
 
 use Mojo::UserAgent;
-use Mojo::URL;
 use JSON::PP ();
 
 sub new {
@@ -48,7 +47,6 @@ sub execute_step {
     'host.create'  => \&_op_host_create,
     'host.update'  => \&_op_host_update,
     'host.delete'  => \&_op_host_delete,
-    'host.disable' => \&_op_host_disable,
     'zone.create'  => \&_op_zone_create,
     'zone.update'  => \&_op_zone_update,
     'net.create'   => \&_op_net_create,
@@ -138,20 +136,6 @@ sub _op_host_delete {
   return _classify_tx($tx);
 }
 
-sub _op_host_disable {
-  my ($self, $p) = @_;
-  my $server = $p->{server} || $self->{cfg}{default_server};
-  my $zone   = $p->{zone}   || $self->{cfg}{default_zone};
-  my $host   = $p->{hostname};
-
-  my $tx = $self->{ua}->put(
-    "$self->{cfg}{api_url}/servers/$server/zones/$zone/hosts/$host" => json => {
-      type => 'reservation',
-    }
-  );
-  return _classify_tx($tx);
-}
-
 sub _op_zone_create {
   my ($self, $p) = @_;
   my $server = $p->{server} || $self->{cfg}{default_server};
@@ -194,10 +178,12 @@ sub _op_net_create {
     netname => $p->{netname},
     net     => $p->{net},
   );
-  $body{name}    = $p->{name}    if exists $p->{name};
-  $body{comment} = $p->{comment} if exists $p->{comment};
+  for my $field (qw(name comment alevel vlan range_start range_end)) {
+    $body{$field} = $p->{$field} if exists $p->{$field};
+  }
   $body{subnet}  = ($p->{subnet} ? JSON::PP::true : JSON::PP::false) if exists $p->{subnet};
   $body{dummy}   = ($p->{dummy}  ? JSON::PP::true : JSON::PP::false) if exists $p->{dummy};
+  $body{no_dhcp} = ($p->{no_dhcp} ? JSON::PP::true : JSON::PP::false) if exists $p->{no_dhcp};
 
   my $tx = $self->{ua}->post(
     "$self->{cfg}{api_url}/servers/$server/networks" => json => \%body
@@ -233,11 +219,9 @@ sub _op_acl_create {
 sub _op_acl_delete {
   my ($self, $p) = @_;
   my $server = $p->{server} || $self->{cfg}{default_server};
-  my $u = Mojo::URL->new("$self->{cfg}{api_url}/servers/$server/acls/$p->{name}");
-  if (defined $p->{reassign_to} && $p->{reassign_to} > 0) {
-    $u->query(reassign_to => $p->{reassign_to});
-  }
-  my $tx = $self->{ua}->delete($u);
+  my $tx = $self->{ua}->delete(
+    "$self->{cfg}{api_url}/servers/$server/acls/$p->{name}"
+  );
   return _classify_tx($tx);
 }
 
@@ -283,11 +267,14 @@ sub _classify_tx {
       }
     }
     @errs = ("HTTP $code") unless @errs;
+    my %response = ref $json eq 'HASH' ? %$json : ();
+    $response{errors} = \@errs
+      unless ref($response{errors}) eq 'ARRAY' && @{$response{errors}};
     return {
       supported   => 1,
       ok          => 0,
       outcome     => 'rejected',
-      response    => { error => $json->{error}, errors => \@errs },
+      response    => \%response,
       http_status => $code,
       errors      => \@errs,
       messages    => [],
